@@ -228,15 +228,27 @@ async function fetchMeta(id, known) {
 // ---- Programme principal -------------------------------------------------------------------------
 export async function main() {
   const t0 = Date.now();
-  await login();
   fs.mkdirSync(STATE, { recursive: true });
   fs.mkdirSync(OUT, { recursive: true });
   const dyn = `dynamic-forever-${REGION}`;
 
-  const rsList = findList((await api('/data/wow/ruleset/index', dyn)).data);
-  const rs = rsList[0]?.id;
-  if (!rs) throw new Error("Aucun ensemble de règles trouvé dans l'API Forever.");
-  let houses = findList((await api(`/data/wow/ruleset/${rs}/auctions/`, dyn)).data).sort((a, b) => a.id - b.id);
+  // Si l'API Blizzard ne répond pas, on republie les derniers prix connus au lieu d'échouer.
+  let rs = null, houses = null, offline = false;
+  try {
+    await login();
+    const rsList = findList((await api('/data/wow/ruleset/index', dyn)).data);
+    rs = rsList[0]?.id;
+    if (!rs) throw new Error("aucun ensemble de règles trouvé dans l'API Forever");
+    houses = findList((await api(`/data/wow/ruleset/${rs}/auctions/`, dyn)).data).sort((a, b) => a.id - b.id);
+    if (!houses.length) throw new Error("aucun hôtel des ventes dans la réponse");
+    writeJSON(path.join(STATE, 'houses.json'), { rs, houses });
+  } catch (e) {
+    const saved = readJSON(path.join(STATE, 'houses.json'));
+    if (!saved) throw e;
+    log(`API Blizzard indisponible (${e.message}) : on republie les derniers prix connus.`);
+    ({ rs, houses } = saved);
+    offline = true;
+  }
   if (ONLY.length) houses = houses.filter(h => ONLY.includes(h.id));
   log(`${houses.length} hôtels des ventes (ensemble de règles ${rs})`);
 
@@ -258,7 +270,7 @@ export async function main() {
     const st = readJSON(file, true) || { t: 0, lm: null, snap: {}, items: {} };
     states[h.id] = st;
     let info = { auctions: st.n || 0, sales: 0 };
-    try {
+    if (!offline) try {
       const res = await api(`/data/wow/ruleset/${rs}/auctions/${h.id}`, dyn, { headers: st.lm ? { 'If-Modified-Since': st.lm } : {} });
       if (res.notModified) {
         log(`${h.label} : pas de nouvelles données`);
@@ -292,7 +304,7 @@ export async function main() {
     const bonus = Array.isArray(m) ? 1 : 1e12;
     want.set(id, (want.get(id) || bonus) + (it.mkt || 0) * (it.qty || 1));
   }
-  const todo = [...want.entries()].sort((a, b) => b[1] - a[1]).slice(0, META_PER_RUN).map(e => e[0]);
+  const todo = offline ? [] : [...want.entries()].sort((a, b) => b[1] - a[1]).slice(0, META_PER_RUN).map(e => e[0]);
   let found = 0;
   await pool(todo, 12, async id => {
     const old = meta[id];
