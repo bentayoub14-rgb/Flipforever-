@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#3b1d14">
+<title>FlipForever — Prix WoW Forever</title>
+<meta name="claude:search" content="Site de prix de l'hôtel des ventes de WoW Forever, à la manière de Futbin : recherche d'objets avec icônes, fiche de prix par objet avec graphique sur 14 jours, annonces les moins chères et ventes récentes, hausses et baisses du jour, indice du marché, bons plans d'achat-revente et revente au marchand. Données de l'API Blizzard mises à jour automatiquement. Ambiance comptoir d'enchères gobelin, bois sombre et or, pensé pour le téléphone.">
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22FlipForever%22%2C%22short_name%22%3A%22FlipForever%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%233b1d14%22%2C%22theme_color%22%3A%22%233b1d14%22%7D">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un guichet de prix de gobelin : rapide, chiffré, lisible d'un coup d'œil sur un téléphone.
+   IDEA: le tableau des cours de Baie-du-Butin, façon Futbin : chercher un objet, lire son prix, voir où il va.
+   PICTURE: la recherche et l'indice du marché en tête, puis les listes de tendances avec les vraies icônes ; la fiche objet a son grand graphique.
+   COLOUR and TYPE: acajou #3b1d14 dominant, or #e3a52a accent, sarcelle pour les ventes, vert/rouge pour les variations ; Cinzel pour le titre, Inter ailleurs.
+   LAYOUT: bandeau de bois avec recherche, navigation en onglets défilants, grilles qui s'empilent sous 820px. */
+:root{color-scheme:light dark;--bg:light-dark(#efeae3,#15100d);--panel:light-dark(#ffffff,#1f1814);--ink:light-dark(#1d1612,#f1e9df);--mute:light-dark(#6d6158,#a8998c);--line:light-dark(#e2d9ce,#33281f);--gold:#e3a52a;--goldi:light-dark(#9a6500,#f0b94a);--teal:light-dark(#1f7a80,#4fb6bd);--pos:light-dark(#18794e,#4cd18a);--neg:light-dark(#b42318,#ff8a7a);--hover:light-dark(#faf5ee,#271e18)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(16px,3vw,36px) max(4vw,14px)}
+.wrap{max-width:1240px;margin:0 auto}
+button,select,input{font:inherit;font-size:16px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;font-weight:600}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pos{color:var(--pos);font-weight:700}.neg{color:var(--neg);font-weight:700}.g{color:var(--goldi)}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:linear-gradient(180deg,#4a2418,#3b1d14 60%,#2e160f);color:#f6ead9}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+.logo{font:700 clamp(26px,4vw,40px)/1 Cinzel,serif;color:#ffd27a;text-decoration:none}
+.house{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
+.house select{min-height:44px;border-radius:10px;border:1px solid #ffffff40;background:#2a140e;color:#fff;padding:0 10px;max-width:min(330px,80vw)}
+header .btn{background:#ffffff14;border-color:#ffffff30;color:#fff3e0}
+.search{position:relative;margin-top:16px}
+.search input{width:100%;min-height:54px;border-radius:14px;border:0;padding:0 18px;font-size:18px;background:#fff8ee;color:#1d1612}
+.sugg{position:absolute;left:0;right:0;top:calc(100% + 6px);background:var(--panel);color:var(--ink);border-radius:14px;box-shadow:0 18px 50px #0007;z-index:20;max-height:60vh;overflow:auto}
+.sugg a{display:flex;gap:12px;align-items:center;padding:10px 14px;color:inherit;text-decoration:none;border-bottom:1px solid var(--line)}
+.sugg a[aria-selected=true],.sugg a:hover{background:var(--hover)}
+.sugg .num{margin-left:auto}
+.status{margin-top:10px;font-size:13px;color:#e8d5bd;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#4cd18a;margin-right:6px;vertical-align:middle}
+.tag{padding:2px 10px;border-radius:999px;background:#ffd27a;color:#3b1d14;font-weight:700}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:14px;scrollbar-width:none}
+nav a{flex:none;min-height:44px;display:flex;align-items:center;padding:0 14px;border-radius:10px 10px 0 0;color:#e8d5bd;text-decoration:none;font-weight:600}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+header .band{padding-bottom:0}
+@media(max-width:600px){.house label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.house{width:100%;flex-wrap:nowrap}.house select{flex:1;max-width:none}.house .btn{padding:0 12px}.search{margin-top:12px}}
+</style>
+<header><div class="band"><div class="wrap">
+  <div class="top">
+    <a class="logo" href="#accueil">FlipForever</a>
+    <div class="house"><label for="house">Hôtel des ventes</label><select id="house"></select><button class="btn" id="bFind">Trouver mon hôtel</button></div>
+  </div>
+  <div class="search">
+    <input id="q" type="search" placeholder="Rechercher un objet (ex. Étoffe runique, Lotus noir…)" autocomplete="off" aria-label="Rechercher un objet" role="combobox" aria-expanded="false" aria-controls="sugg">
+    <div class="sugg" id="sugg" role="listbox" hidden></div>
+  </div>
+  <div class="status" id="status">Chargement…</div>
+  <nav id="nav"></nav>
+</div></div></header>
+
+<style>
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.kpi>span{display:block;font-size:13px;line-height:1.3;color:var(--mute)}
+.icols{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.kpi b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.15;font-variant-numeric:tabular-nums}
+.kpi small{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.card h2{font-size:17px;margin:0;padding:14px 16px 8px}
+.card h2 small{font-weight:400;color:var(--mute);font-size:13px;margin-left:6px}
+.li{display:flex;gap:12px;align-items:center;padding:9px 16px;border-top:1px solid var(--line);color:inherit;text-decoration:none}
+.li:hover{background:var(--hover)}
+.li .nm{flex:1}
+.li .num small{display:block;font-size:12px}
+.ico{flex:none;width:36px;height:36px;border-radius:7px;border:2px solid var(--q,#888);object-fit:cover;background:radial-gradient(circle at 30% 25%,#5a4a3e,#1d1410);color:var(--q,#ccc);display:grid;place-items:center;font:700 12px/1 Inter}
+.nm{font-weight:600;line-height:1.3}
+.nm small{display:block;font-weight:400;font-size:12px;color:var(--mute)}
+.more{display:block;padding:10px 16px;border-top:1px solid var(--line);color:var(--goldi);font-weight:600;text-decoration:none;font-size:14px}
+.empty{padding:28px 16px;text-align:center;color:var(--mute)}
+@media(max-width:820px){.grid4{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="band"><div class="wrap" id="view"></div></main>
+
+<style>
+.ihead{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.ihead .ico{width:64px;height:64px;font-size:20px;border-width:3px}
+.ihead>div:nth-child(2){flex:1 1 220px}.ihead h1{margin:0;font-size:clamp(24px,4vw,36px);line-height:1.1}
+.price{margin-left:auto;text-align:right}
+.price b{display:block;font-size:clamp(28px,5vw,44px);line-height:1;font-variant-numeric:tabular-nums}
+.price>span{font-size:13px;color:var(--mute)}
+.stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:18px 0}
+.stats div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stats div>span{font-size:12px;color:var(--mute)}
+.stats b{display:block;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);padding:0 16px}
+.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-size:13px;color:var(--mute);font-weight:600;text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+th button{all:unset;cursor:pointer}
+td{padding:8px 12px;border-bottom:1px solid var(--line)}
+tbody tr[data-go]{cursor:pointer}tbody tr[data-go]:hover{background:var(--hover)}
+.it{display:flex;align-items:center;gap:10px;min-width:170px}
+.tools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:4px 0 12px}
+.tools label{font-size:14px;color:var(--mute);display:flex;gap:8px;align-items:center}
+.tools input{width:80px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 8px}
+.help{font-size:14px;color:var(--mute);margin:0 0 12px;max-width:80ch}
+h1.page{font-size:clamp(24px,3.4vw,32px);margin:0 0 6px;line-height:1.1}
+@media(max-width:820px){.icols{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.price{margin-left:0;text-align:left;width:100%}}
+@media(max-width:600px){table{font-size:13px}td,th{padding:7px 8px}}
+</style>
+
+<style>
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);background:var(--panel);color:var(--ink);box-shadow:0 30px 80px #0008}
+dialog::backdrop{background:#0009}
+.dlg{padding:20px}
+.dlg h2{margin:0 0 6px;font-size:22px}
+.dlg label{display:block;font-size:14px;color:var(--mute);margin-top:12px}
+.dlg input{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;margin-top:4px}
+.dlg .row{display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.res{margin-top:12px}
+.res button{display:flex;width:100%;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--ink);margin-top:6px;cursor:pointer;min-height:44px;text-align:left}
+footer{color:var(--mute);font-size:13px;text-align:center;padding:10px 16px 40px}
+</style>
+<dialog id="dlg"><form class="dlg" id="findForm">
+  <h2>Trouver mon hôtel des ventes</h2>
+  <p class="help" style="margin:0">Blizzard ne dit pas quel hôtel correspond à votre mode de jeu. Regardez en jeu le prix le plus bas d'un objet courant, entrez-le : on retrouve l'hôtel qui affiche ce prix.</p>
+  <label>Objet<input id="fItem" list="fList" placeholder="Étoffe runique" required></label>
+  <datalist id="fList"></datalist>
+  <label>Prix le plus bas vu en jeu (po)<input id="fPrice" type="number" step="0.0001" min="0" placeholder="1.72" required></label>
+  <div class="res" id="fRes"></div>
+  <div class="row"><button class="btn" type="button" id="fClose">Fermer</button><button class="btn" type="submit" style="background:var(--gold);border-color:var(--gold);color:#2a1408">Chercher</button></div>
+</form></dialog>
+
+<footer id="foot">FlipForever — outil de joueurs, sans lien avec Blizzard. Prix issus de l'API officielle Blizzard ; les ventes sont estimées (annonce disparue sans pouvoir expirer = achetée).</footer>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const QC = ['#9d9d9d','#d8d8d8','#1eff00','#2b8fff','#b04cff','#ff8000','#e6cc80','#00ccff'];
+const S = { index:null, house:null, items:[], byId:new Map(), demo:false, margin:15, minProfit:0.5, sort:null, hist:new Map(), region:'eu' };
+const store = { get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e) { return d; } }, set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} } };
+S.margin = store.get('ff-margin', 15); S.minProfit = store.get('ff-minp', 0.5);
+
+function money(c){
+  if (c == null || !isFinite(c)) return '—';
+  c = Math.round(c); const neg = c < 0; c = Math.abs(c);
+  const g = Math.floor(c/10000), s = Math.floor(c/100)%100, k = c%100;
+  let o;
+  if (g >= 100) o = g.toLocaleString('fr-FR') + ' po';
+  else if (g > 0) o = g + ' po' + (s ? ' ' + s + ' pa' : '');
+  else if (s > 0) o = s + ' pa' + (k ? ' ' + k + ' pc' : '');
+  else o = k + ' pc';
+  return (neg ? '−' : '') + o;
+}
+const short = c => c >= 10000 ? (c/10000).toLocaleString('fr-FR', {maximumFractionDigits: c >= 1e6 ? 0 : 2}) + ' po' : c >= 100 ? Math.round(c/100) + ' pa' : Math.round(c) + ' pc';
+const nowS = () => Math.floor(Date.now()/1000);
+function ago(t){ if (!t) return 'jamais'; const d = nowS() - t; if (d < 90) return "à l'instant"; if (d < 3600) return 'il y a ' + Math.round(d/60) + ' min'; if (d < 86400) return 'il y a ' + Math.floor(d/3600) + ' h'; return 'il y a ' + Math.floor(d/86400) + ' j'; }
+const pct = v => v == null || !isFinite(v) ? '<span class="nm small">—</span>' : `<span class="${v >= 0 ? 'pos' : 'neg'}">${v >= 0 ? '+' : '−'}${Math.abs(v*100).toFixed(1).replace('.', ',')} %</span>`;
+function initials(n){ const w = String(n).split(/[\s'’-]+/).filter(x => x.length > 2); return ((w[0]||n||'?')[0] + ((w[1]||'')[0]||'')).toUpperCase(); }
+function iconUrl(it){ if (!it.icon) return ''; return it.icon.startsWith('http') ? it.icon : `https://render.worldofwarcraft.com/${S.region}/icons/56/${it.icon}.jpg`; }
+function icon(it){
+  const st = `--q:${QC[it.q] ?? QC[1]}`, u = iconUrl(it);
+  return u ? `<img class="ico" style="${st}" src="${esc(u)}" alt="" loading="lazy" data-ini="${esc(initials(it.name))}">` : `<span class="ico" style="${st}" aria-hidden="true">${esc(initials(it.name))}</span>`;
+}
+document.addEventListener('error', e => { const t = e.target; if (t.tagName === 'IMG' && t.classList.contains('ico')) { const s = document.createElement('span'); s.className = 'ico'; s.style.cssText = t.style.cssText; s.textContent = t.dataset.ini; t.replaceWith(s); } }, true);
+
+// ---- Données -----------------------------------------------------------------------
+function toItem(a){
+  const it = { id:a[0], name:a[1] || ('Objet #' + a[0]), q:a[2] ?? 1, vendor:a[3]||0, min:a[4], mkt:a[5], usual:a[6] ?? a[5], qty:a[7]||0, rate:a[8]||0, t:a[9], lst:(a[10]||[]).map(l => ({p:l[0], q:l[1]})), icon:a[11]||'', sold24:a[12]||0, avgLow:a[13], nd:a[14]||0, com:!!a[15], prev:a[16] };
+  it.chg = it.prev && it.mkt ? it.mkt/it.prev - 1 : null;
+  it.vol = it.rate * (it.usual || 0);
+  return it;
+}
+async function getJSON(u){ const r = await fetch(u + (u.includes('?') ? '&' : '?') + 'v=' + Math.floor(Date.now()/60000), {cache:'no-store'}); if (!r.ok) throw new Error(r.status); return r.json(); }
+async function loadIndex(){
+  try { S.index = await getJSON('data/index.json'); S.demo = false; }
+  catch(e) { S.index = DEMO.index; S.demo = true; }
+  S.region = S.index.region || 'eu';
+  const labels = store.get('ff-labels', {});
+  $('#house').innerHTML = S.index.houses.map(h => `<option value="${h.id}">${esc(labels[h.id] ? labels[h.id] + ' — ' + h.label : h.label)}</option>`).join('');
+  const saved = store.get('ff-house', null);
+  const pick = S.index.houses.find(h => h.id === saved) || S.index.houses.find(h => h.auctions > 0) || S.index.houses[0];
+  $('#house').value = pick.id;
+  await loadHouse(pick.id);
+}
+async function loadHouse(id){
+  const h = S.index.houses.find(x => x.id === +id);
+  let data;
+  try { data = S.demo ? DEMO.house(h.id) : await getJSON(`data/h${h.id}.json`); }
+  catch(e) { data = { items:[], t:0 }; }
+  S.house = { ...h, ...data, cut: data.cut ?? h.cut };
+  S.items = data.items.map(toItem);
+  S.byId = new Map(S.items.map(i => [i.id, i]));
+  S.hist.clear();
+  $('#fList').innerHTML = S.items.slice().sort((a,b) => b.vol - a.vol).slice(0, 400).map(i => `<option value="${esc(i.name)}">`).join('');
+  status(); route();
+}
+async function histFor(id){
+  const k = id % 16;
+  if (!S.hist.has(k)) {
+    try { S.hist.set(k, S.demo ? DEMO.hist(S.house.id, k) : await getJSON(`data/h${S.house.id}-${k}.json`)); }
+    catch(e) { S.hist.set(k, {}); }
+  }
+  const r = S.hist.get(k)[id];
+  return r ? { days: r[0].map(d => ({d:d[0], m:d[1], lo:d[2], qty:d[3], s:d[4], sv:d[5]})), sales: r[1].map(s => ({t:s[0], p:s[1], q:s[2]})) } : { days:[], sales:[] };
+}
+function status(){
+  const h = S.house; if (!h) return;
+  const next = h.t ? new Date((h.t + 3600 + 1800) * 1000) : null;
+  $('#status').innerHTML = (S.demo ? '<span class="tag">Exemple fictif : prix inventés</span>' : '') +
+    `<span><span class="dot"></span>Prix ${esc(ago(h.t))}</span><span>${S.items.length.toLocaleString('fr-FR')} objets · ${(h.auctions||0).toLocaleString('fr-FR')} annonces · taxe ${Math.round(h.cut*100)} %</span>` +
+    (next && !S.demo ? `<span>Prochaine mise à jour vers ${next.toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'})}</span>` : '');
+}
+// rafraîchissement automatique : on vérifie toutes les 5 min si Blizzard a publié un nouveau relevé
+setInterval(async () => {
+  if (S.demo || document.hidden) return status();
+  try { const idx = await getJSON('data/index.json'); const h = idx.houses.find(x => x.id === S.house.id); if (h && h.t > S.house.t) { S.index = idx; await loadHouse(S.house.id); } else status(); } catch(e) {}
+}, 300000);
+
+// ---- Calculs ----------------------------------------------------------------------
+function deals(){
+  const cut = S.house.cut, out = [];
+  for (const it of S.items) {
+    const ref = it.usual; if (!ref || !it.lst.length) continue;
+    const net = ref*(1-cut), limit = net*(1-S.margin/100);
+    const cap = it.rate > 0 ? Math.max(1, Math.ceil(it.rate*3)) : (it.nd >= 3 ? 1 : 20);
+    let q = 0, cost = 0, profit = 0;
+    for (const l of it.lst) { if (l.p > limit) break; const take = Math.min(l.q, cap - q); if (take <= 0) break; q += take; cost += l.p*take; profit += (net-l.p)*take; }
+    if (q && profit >= S.minProfit*10000) out.push({it, q, cost, profit, buyMax:limit, roi:profit/cost});
+  }
+  return out.sort((a,b) => b.profit - a.profit);
+}
+function vendorFlips(){
+  const out = [];
+  for (const it of S.items) { if (!it.vendor) continue; let q = 0, cost = 0, profit = 0;
+    for (const l of it.lst) if (l.p < it.vendor) { q += l.q; cost += l.p*l.q; profit += (it.vendor-l.p)*l.q; }
+    if (profit > 0) out.push({it, q, cost, profit}); }
+  return out.sort((a,b) => b.profit - a.profit);
+}
+function top(){
+  const cut = S.house.cut, out = [];
+  for (const it of S.items) { if (!it.usual || !(it.rate > 0)) continue;
+    const margin = it.usual*(1-cut) - (it.avgLow ?? it.usual), pot = Math.max(0, margin)*it.rate;
+    out.push({it, margin, pot, buyMax:it.usual*(1-cut)*(1-S.margin/100), score:pot + it.vol*0.02}); }
+  return out.sort((a,b) => b.score - a.score);
+}
+function marketIndex(){
+  const l = S.items.filter(i => i.chg != null && i.vol > 0).sort((a,b) => b.vol - a.vol).slice(0, 100);
+  const w = l.reduce((a,i) => a + i.vol, 0);
+  return w ? { v: l.reduce((a,i) => a + i.chg*i.vol, 0)/w, n: l.length } : null;
+}
+function advice(it){
+  const ref = it.usual, v = it.vendor || 0, cut = S.house.cut; let price, note;
+  if (it.min && ref) { if (it.min >= ref*0.8) { price = it.min; note = 'aligné sur le moins cher'; } else { price = Math.floor(ref*0.97); note = "quelqu'un brade : prix habituel"; } }
+  else if (ref) { price = Math.floor(ref*1.05); note = 'aucune annonce : vous fixez le prix'; }
+  if (v > 0 && (!price || price*(1-cut) <= v)) return { price:v, note:'vendez au marchand' };
+  return { price, note };
+}
+
+// ---- Rendu ------------------------------------------------------------------------
+const PAGES = [['accueil','Accueil'],['bons-plans','Bons plans'],['top','Top rentables'],['marchand','Revente marchand'],['prix','Tous les prix'],['guide','Guide']];
+const link = it => `#o-${it.id}`;
+const nameCell = (it, sub) => `<div class="it">${icon(it)}<span class="nm">${esc(it.name)}<small>${sub ?? (it.qty.toLocaleString('fr-FR') + ' en vente')}</small></span></div>`;
+
+function route(){
+  if (!S.house) return;
+  const h = location.hash.slice(1) || 'accueil';
+  const m = h.match(/^o-(\d+)$/);
+  $('#nav').innerHTML = PAGES.map(([k,l]) => `<a href="#${k}" ${k === h ? 'aria-current="page"' : ''}>${l}</a>`).join('');
+  const v = $('#view');
+  if (m) return itemPage(+m[1]);
+  if (h === 'bons-plans') v.innerHTML = table('deals');
+  else if (h === 'top') v.innerHTML = table('top');
+  else if (h === 'marchand') v.innerHTML = table('vendor');
+  else if (h === 'prix') v.innerHTML = table('all');
+  else if (h === 'guide') v.innerHTML = guide();
+  else home();
+}
+
+function list(title, sub, rows, right, more){
+  return `<section class="card"><h2>${title}<small>${sub}</small></h2>${rows.length ? rows.map(r => `<a class="li" href="${link(r.it || r)}">${icon(r.it || r)}<span class="nm">${esc((r.it || r).name)}</span><span class="num">${right(r)}</span></a>`).join('') : '<div class="empty">Pas encore assez de relevés. Revenez dans une heure.</div>'}${more ? `<a class="more" href="#${more}">Tout voir</a>` : ''}</section>`;
+}
+
+function home(){
+  const idx = marketIndex(), dl = deals(), tp = top();
+  const withChg = S.items.filter(i => i.chg != null && i.vol > 0 && i.sold24 > 0);
+  const up = withChg.slice().sort((a,b) => b.chg - a.chg).slice(0, 6), down = withChg.slice().sort((a,b) => a.chg - b.chg).slice(0, 6);
+  const sold = S.items.filter(i => i.sold24 > 0).sort((a,b) => b.sold24*(b.usual||0) - a.sold24*(a.usual||0)).slice(0, 6);
+  const sum = dl.reduce((a,x) => a + x.profit, 0), sold24 = S.items.reduce((a,i) => a + i.sold24*(i.usual||0), 0);
+  $('#view').innerHTML = `<div class="grid4">
+    <div class="kpi"><span>Indice du marché (24 h)</span><b>${idx ? pct(idx.v) : '—'}</b><small>${idx ? idx.n + ' objets les plus échangés' : 'il faut 2 jours de relevés'}</small></div>
+    <div class="kpi"><span>Bénéfice possible maintenant</span><b class="g">${money(sum)}</b><small>${dl.length} bons plans · marge ≥ ${S.margin} %</small></div>
+    <div class="kpi"><span>Objet le plus rentable</span><b>${tp[0] ? money(tp[0].pot) + '/j' : '—'}</b><small>${tp[0] ? esc(tp[0].it.name) : '—'}</small></div>
+    <div class="kpi"><span>Or échangé (24 h)</span><b>${money(sold24)}</b><small>ventes détectées dans cet hôtel</small></div>
+  </div>
+  <div class="cols">
+    ${list('Meilleurs bons plans', 'à acheter maintenant', dl.slice(0, 6), r => `<span class="pos">+${money(r.profit)}</span><small>${r.q} × ${money(r.it.lst[0]?.p)}</small>`, 'bons-plans')}
+    ${list('Les plus vendus', '24 h', sold, i => `${money(i.min ?? i.usual)}<small>${i.sold24.toLocaleString('fr-FR')} vendus</small>`, 'prix')}
+    ${list('En hausse', 'vs hier', up, i => `${money(i.mkt)}<small>${pct(i.chg)}</small>`)}
+    ${list('En baisse', 'vs hier', down, i => `${money(i.mkt)}<small>${pct(i.chg)}</small>`)}
+  </div>`;
+}
+
+const COLS = {
+  deals:[['Objet', r => nameCell(r.it), r => r.it.name],['Le moins cher', r => money(r.it.lst[0]?.p), r => r.it.lst[0]?.p, 1],['Acheter jusqu\'à', r => money(r.buyMax), r => r.buyMax, 1],['Quantité', r => r.q, r => r.q, 1],['Coût', r => money(r.cost), r => r.cost, 1],['Revendre à', r => `<span class="g">${money(r.it.usual)}</span>`, r => r.it.usual, 1],['Bénéfice', r => `<span class="pos">${money(r.profit)}</span><br><small style="color:var(--mute)">+${Math.round(r.roi*100)} % · ${r.it.rate.toFixed(1).replace('.', ',')} ventes/j</small>`, r => r.profit, 1]],
+  top:[['Objet', r => nameCell(r.it), r => r.it.name],['Prix habituel', r => money(r.it.usual), r => r.it.usual, 1],['Ventes/jour', r => r.it.rate.toFixed(1).replace('.', ','), r => r.it.rate, 1],['Or échangé/j', r => money(r.it.vol), r => r.it.vol, 1],['Achat max', r => money(r.buyMax), r => r.buyMax, 1],['Marge/unité', r => `<span class="${r.margin > 0 ? 'pos' : 'neg'}">${money(r.margin)}</span>`, r => r.margin, 1],['Potentiel/jour', r => `<span class="pos">${money(r.pot)}</span>`, r => r.pot, 1]],
+  vendor:[['Objet', r => nameCell(r.it), r => r.it.name],['Prix HV', r => money(r.it.min), r => r.it.min, 1],['Prix marchand', r => money(r.it.vendor), r => r.it.vendor, 1],['Quantité', r => r.q, r => r.q, 1],['Coût', r => money(r.cost), r => r.cost, 1],['Bénéfice', r => `<span class="pos">${money(r.profit)}</span>`, r => r.profit, 1]],
+  all:[['Objet', r => nameCell(r.it), r => r.it.name],['Le moins cher', r => money(r.it.min), r => r.it.min, 1],['Prix habituel', r => money(r.it.usual), r => r.it.usual, 1],['24 h', r => pct(r.it.chg), r => r.it.chg ?? -9, 1],['Vendus 24 h', r => r.it.sold24.toLocaleString('fr-FR'), r => r.it.sold24, 1],['En vente', r => r.it.qty.toLocaleString('fr-FR'), r => r.it.qty, 1]]
+};
+const TITLES = {
+  deals:['Bons plans', "Annonces sous le prix de revente, taxe et marge déduites. Quantité limitée à environ 3 jours de ventes pour ne pas garder de stock. Les prix datent du dernier relevé Blizzard : vérifiez en jeu avant d'acheter."],
+  top:['Top rentables', "Ventes par jour × écart entre le prix bas habituel (7 jours) et la revente après taxe. L'or échangé par jour aide à choisir quoi farmer ou fabriquer."],
+  vendor:['Revente marchand', 'Annonces moins chères que le prix du marchand : achetez, vendez au premier PNJ. Bénéfice garanti, sans taxe.'],
+  all:['Tous les prix', "Tous les objets de cet hôtel. Touchez une colonne pour trier, une ligne pour ouvrir la fiche."]
+};
+function table(kind){
+  let rows = kind === 'deals' ? deals() : kind === 'top' ? top() : kind === 'vendor' ? vendorFlips() : S.items.map(it => ({it})).sort((a,b) => b.it.vol - a.it.vol);
+  const cols = COLS[kind];
+  if (S.sort?.kind === kind) { const c = cols[S.sort.i]; rows = rows.slice().sort((a,b) => { const x = c[2](a), y = c[2](b); return (typeof x === 'string' ? x.localeCompare(y, 'fr') : (x ?? 0) - (y ?? 0)) * S.sort.dir; }); }
+  const shown = rows.slice(0, 250);
+  return `<h1 class="page">${TITLES[kind][0]}</h1><p class="help">${TITLES[kind][1]}</p>` +
+    (kind === 'deals' || kind === 'top' ? `<div class="tools"><label>Marge min. % <input type="number" id="margin" min="1" max="90" value="${S.margin}"></label><label>Bénéfice min. (po) <input type="number" id="minp" min="0" step="0.1" value="${S.minProfit}"></label></div>` : '') +
+    `<div class="card scroll"><table><thead><tr>${cols.map((c,i) => `<th class="${c[3] ? 'num' : ''}"><button data-sort="${kind}:${i}">${c[0]}${S.sort?.kind === kind && S.sort.i === i ? (S.sort.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}</tr></thead><tbody>` +
+    shown.map(r => `<tr data-go="${r.it.id}">${cols.map(c => `<td class="${c[3] ? 'num' : ''}">${c[1](r)}</td>`).join('')}</tr>`).join('') +
+    `</tbody></table>${shown.length ? '' : '<div class="empty">Rien pour le moment. Baissez la marge ou revenez après le prochain relevé.</div>'}</div>` +
+    (rows.length > 250 ? `<p class="help" style="margin-top:10px">250 premiers sur ${rows.length.toLocaleString('fr-FR')} : utilisez la recherche en haut.</p>` : '');
+}
+
+async function itemPage(id){
+  const it = S.byId.get(id), v = $('#view');
+  if (!it) { v.innerHTML = '<div class="card empty">Cet objet n\'est pas en vente dans cet hôtel en ce moment.</div>'; return; }
+  const a = advice(it), cut = S.house.cut;
+  const buyMax = it.usual ? it.usual*(1-cut)*(1-S.margin/100) : null;
+  v.innerHTML = `<div class="ihead">${icon(it)}<div><h1>${esc(it.name)}</h1><span class="help">${it.com ? 'Marchandise (achat à la quantité)' : 'Objet vendu à l\'unité'} · ${esc(ago(it.t))}</span></div>
+    <div class="price"><span>Le moins cher</span><b class="g">${money(it.min)}</b><span>${pct(it.chg)} vs hier</span></div></div>
+    <div class="stats"><div><span>Prix habituel (14 j)</span><b>${money(it.usual)}</b></div><div><span>Ventes / jour</span><b>${it.rate.toFixed(1).replace('.', ',')}</b></div><div><span>Vendus 24 h</span><b>${it.sold24.toLocaleString('fr-FR')}</b></div><div><span>En vente</span><b>${it.qty.toLocaleString('fr-FR')}</b></div><div><span>Acheter jusqu'à</span><b class="pos">${money(buyMax)}</b></div><div><span>Revendre à</span><b class="g">${money(a.price)}</b></div></div>
+    <div class="cols icols">
+      <section class="card"><h2>Historique<small>14 jours</small></h2><div class="legend"><span><i style="background:var(--gold)"></i>Prix du marché</span><span><i style="background:var(--goldi);opacity:.5"></i>Plus bas du jour</span><span><i style="background:var(--teal)"></i>Quantité vendue</span></div><div class="fig"><svg id="chart" role="img" aria-label="Historique du prix et des ventes"></svg></div></section>
+      <section class="card"><h2>Annonces les moins chères</h2><table><thead><tr><th>Prix unité</th><th class="num">Quantité</th></tr></thead><tbody>${it.lst.map(l => `<tr><td class="num" style="text-align:left">${money(l.p)}</td><td class="num">${l.q.toLocaleString('fr-FR')}</td></tr>`).join('') || '<tr><td colspan="2" class="empty">Aucune annonce</td></tr>'}</tbody></table>
+      ${it.vendor ? `<p class="help" style="padding:10px 16px 0">Prix marchand : ${money(it.vendor)}</p>` : ''}</section>
+    </div>
+    <section class="card" style="margin-top:16px"><h2>Dernières ventes détectées</h2><div class="scroll"><table><thead><tr><th>Quand</th><th class="num">Quantité</th><th class="num">Prix unité</th><th class="num">Total</th><th class="num">vs habituel</th></tr></thead><tbody id="sales"><tr><td colspan="5" class="empty">Chargement…</td></tr></tbody></table></div></section>`;
+  window.scrollTo({top:0});
+  const h = await histFor(id);
+  if (location.hash !== '#o-' + id) return;
+  $('#sales').innerHTML = h.sales.map(s => `<tr><td>${esc(ago(s.t))}</td><td class="num">${s.q.toLocaleString('fr-FR')}</td><td class="num">${money(s.p)}</td><td class="num">${money(s.p*s.q)}</td><td class="num">${it.usual ? pct(s.p/it.usual - 1) : '—'}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Aucune vente vue pour l\'instant.</td></tr>';
+  drawChart(h.days);
+}
+
+let ro;
+function drawChart(daysIn){
+  const s = $('#chart'); if (!s) return;
+  if (ro) ro.disconnect();
+  const draw = () => {
+    const W = s.clientWidth, H = s.clientHeight; if (!W || !H) return;
+    const today = Math.floor((S.house.t || nowS())/86400), N = 14, padL = W < 520 ? 8 : 64, padR = 12, top = 12, ph = H*0.6, sb = H - 26, sh = H*0.2;
+    const days = []; for (let i = N-1; i >= 0; i--) days.push(daysIn.find(d => d.d === today - i) || {d: today - i});
+    const ps = days.flatMap(d => [d.m, d.lo]).filter(x => x > 0);
+    if (!ps.length) { s.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="14">L'historique se remplit à chaque relevé.</text>`; return; }
+    let lo = Math.min(...ps), hi = Math.max(...ps); if (hi === lo) { hi *= 1.1; lo *= 0.9; } const pad = (hi-lo)*0.12; lo = Math.max(0, lo-pad); hi += pad;
+    const x = i => padL + (W-padL-padR)*(i+0.5)/N, y = p => top + ph - (p-lo)/(hi-lo)*ph;
+    const maxS = Math.max(1, ...days.map(d => d.s || 0)), bw = Math.max(4, (W-padL-padR)/N*0.55);
+    const line = k => { let p = '', on = false; days.forEach((d,i) => { if (d[k] > 0) { p += (on ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(d[k]).toFixed(1); on = true; } else on = false; }); return p; };
+    let g = '';
+    if (W >= 520) for (let t = 0; t <= 3; t++) { const p = lo + (hi-lo)*t/3; g += `<line x1="${padL}" x2="${W-padR}" y1="${y(p)}" y2="${y(p)}" stroke="currentColor" opacity=".1"/><text x="${padL-8}" y="${y(p)+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".6">${esc(short(p))}</text>`; }
+    days.forEach((d,i) => { const h = (d.s || 0)/maxS*sh; if (h) g += `<rect x="${x(i)-bw/2}" y="${sb-h}" width="${bw}" height="${h}" rx="2" fill="var(--teal)"><title>${d.s} vendus</title></rect>`; });
+    g += `<path d="${line('lo')}" fill="none" stroke="var(--goldi)" stroke-width="2" stroke-dasharray="4 4" opacity=".6"/><path d="${line('m')}" fill="none" stroke="var(--gold)" stroke-width="3" stroke-linejoin="round"/>`;
+    days.forEach((d,i) => { if (d.m > 0) g += `<circle cx="${x(i)}" cy="${y(d.m)}" r="4" fill="var(--gold)"><title>${esc(money(d.m))} · ${d.s || 0} vendus</title></circle>`; });
+    g += `<line x1="${padL}" x2="${W-padR}" y1="${sb}" y2="${sb}" stroke="currentColor" opacity=".25"/><text x="${x(0)}" y="${H-6}" font-size="12" fill="currentColor" opacity=".6" text-anchor="middle">−13 j</text><text x="${x(N-1)}" y="${H-6}" font-size="12" fill="currentColor" opacity=".6" text-anchor="middle">auj.</text>`;
+    s.innerHTML = g;
+  };
+  ro = new ResizeObserver(draw); ro.observe(s); draw();
+}
+
+function guide(){
+  return `<h1 class="page">Guide</h1><div class="cols">
+  <section class="card" style="padding:4px 16px 16px"><h2 style="padding-left:0">Choisir son hôtel</h2><p>Forever a un hôtel par faction (Alliance, Horde) et un neutre (Flots-Noirs, taxe 15 %), pour chaque mode de jeu. Blizzard les liste par « groupes » sans dire lequel est Normal, JcJ ou JdR : utilisez <b>Trouver mon hôtel</b> avec un prix vu en jeu. Votre choix est retenu sur cet appareil.</p></section>
+  <section class="card" style="padding:4px 16px 16px"><h2 style="padding-left:0">D'où viennent les prix</h2><p>De l'API officielle Blizzard, qui publie l'état de chaque hôtel environ une fois par heure. Le site se met à jour tout seul : laissez-le ouvert, il recharge dès qu'un nouveau relevé arrive.</p><p>Pour les prix à la seconde près, l'addon FlipForever en jeu rafraîchit les objets suivis toutes les 2 s.</p></section>
+  <section class="card" style="padding:4px 16px 16px"><h2 style="padding-left:0">Comment sont calculés les chiffres</h2><ul><li><b>Prix du marché</b> : médiane des 35 % d'unités les moins chères.</li><li><b>Prix habituel</b> : médiane sur 14 jours, jours récents favorisés.</li><li><b>Ventes</b> : quantité disparue entre deux relevés qui ne pouvait pas expirer (durée restante), et sans annonce moins chère restée en place.</li><li><b>Indice du marché</b> : variation sur 24 h des 100 objets les plus échangés, pondérée par l'or échangé.</li></ul></section>
+  <section class="card" style="padding:4px 16px 16px"><h2 style="padding-left:0">Sur téléphone</h2><p>Ouvrez le site dans le navigateur puis « Ajouter à l'écran d'accueil » : il s'ouvre comme une application.</p><p>Partagez simplement le lien à vos amis : chacun choisit son hôtel.</p></section>
+  </div>`;
+}
+
+// ---- Recherche ------------------------------------------------------------------------
+const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+let sel = -1, found = [];
+function suggest(){
+  const q = norm($('#q').value.trim()), box = $('#sugg');
+  if (q.length < 2) { box.hidden = true; $('#q').setAttribute('aria-expanded', 'false'); return; }
+  found = S.items.filter(i => norm(i.name).includes(q)).sort((a,b) => (norm(a.name).startsWith(q) ? 0 : 1) - (norm(b.name).startsWith(q) ? 0 : 1) || b.vol - a.vol).slice(0, 10);
+  sel = -1;
+  box.innerHTML = found.map((i,k) => `<a href="${link(i)}" role="option" id="s${k}">${icon(i)}<span class="nm">${esc(i.name)}<small>${i.sold24} vendus 24 h</small></span><span class="num">${money(i.min ?? i.usual)}<br>${pct(i.chg)}</span></a>`).join('') || '<div class="empty">Aucun objet trouvé dans cet hôtel</div>';
+  box.hidden = false; $('#q').setAttribute('aria-expanded', 'true');
+}
+$('#q').addEventListener('input', suggest);
+$('#q').addEventListener('keydown', e => {
+  const box = $('#sugg'); if (box.hidden) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, Math.min(found.length-1, sel + (e.key === 'ArrowDown' ? 1 : -1))); box.querySelectorAll('a').forEach((a,k) => a.setAttribute('aria-selected', k === sel)); }
+  if (e.key === 'Enter' && found.length) { location.hash = link(found[Math.max(0, sel)]); closeSugg(); }
+  if (e.key === 'Escape') closeSugg();
+});
+function closeSugg(){ $('#sugg').hidden = true; $('#q').value = ''; $('#q').blur(); }
+document.addEventListener('click', e => {
+  if (!e.target.closest('.search')) $('#sugg').hidden = true;
+  if (e.target.closest('.sugg a')) closeSugg();
+  const so = e.target.closest('[data-sort]');
+  if (so) { const [kind, i] = so.dataset.sort.split(':'); S.sort = S.sort?.kind === kind && S.sort.i === +i ? {...S.sort, dir:-S.sort.dir} : {kind, i:+i, dir: +i ? -1 : 1}; route(); return; }
+  const go = e.target.closest('[data-go]'); if (go) location.hash = 'o-' + go.dataset.go;
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'margin') { const v = +e.target.value; if (v >= 1 && v <= 90) { S.margin = v; store.set('ff-margin', v); } route(); }
+  if (e.target.id === 'minp') { const v = +e.target.value; if (v >= 0) { S.minProfit = v; store.set('ff-minp', v); } route(); }
+  if (e.target.id === 'house') { store.set('ff-house', +e.target.value); loadHouse(e.target.value); }
+});
+window.addEventListener('hashchange', route);
+
+// ---- Trouver mon hôtel ----------------------------------------------------------------------
+$('#bFind').addEventListener('click', () => { $('#fRes').innerHTML = ''; $('#dlg').showModal(); });
+$('#fClose').addEventListener('click', () => $('#dlg').close());
+$('#findForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = norm($('#fItem').value.trim()), price = Math.round(+$('#fPrice').value * 10000), res = $('#fRes');
+  res.innerHTML = '<p class="help">Comparaison des hôtels…</p>';
+  const out = [];
+  for (const h of S.index.houses) {
+    let d; try { d = S.demo ? DEMO.house(h.id) : await getJSON(`data/h${h.id}.json`); } catch(err) { continue; }
+    const a = d.items.find(r => r[1] && norm(r[1]) === name) || d.items.find(r => r[1] && norm(r[1]).includes(name));
+    if (a && a[4]) out.push({ h, min:a[4], diff:Math.abs(a[4] - price)/Math.max(price, 1) });
+  }
+  out.sort((a,b) => a.diff - b.diff);
+  res.innerHTML = out.length ? out.slice(0, 5).map(o => `<button type="button" data-house="${o.h.id}"><span>${esc(o.h.label)}</span><span class="num">${money(o.min)} ${o.diff < 0.02 ? '✓' : ''}</span></button>`).join('') + '<p class="help" style="margin-top:8px">Touchez votre hôtel. Le plus proche de votre prix est en premier.</p>' : '<p class="help">Objet introuvable : essayez un objet très courant (étoffe, minerai).</p>';
+});
+$('#fRes').addEventListener('click', e => {
+  const b = e.target.closest('[data-house]'); if (!b) return;
+  const id = +b.dataset.house;
+  store.set('ff-house', id); $('#house').value = id; $('#dlg').close(); loadHouse(id);
+});
+
+// ---- Exemple fictif (quand data/ n'existe pas encore) -----------------------------------------
+const DEMO = (() => {
+  let seed = 11; const rnd = () => (seed = (seed*16807) % 2147483647) / 2147483647;
+  const now = nowS(), today = Math.floor(now/86400);
+  const base = [[2592,'Étoffe de laine',1,33,1600,60,'inv_fabric_wool_01'],[4306,'Étoffe de soie',1,150,4200,45,'inv_fabric_silk_01'],[4338,'Tisse-mage',1,250,9800,40,'inv_fabric_mageweave_01'],[14047,'Étoffe runique',1,400,16500,70,'inv_fabric_purple_01'],[2770,'Minerai de cuivre',1,5,950,55,'inv_ore_copper_01'],[2772,'Minerai de fer',1,100,5200,30,'inv_ore_iron_01'],[3858,'Minerai de mithril',1,250,9000,35,'inv_ore_mithril_02'],[4234,'Cuir lourd',1,40,2600,38,'inv_misc_leatherscrap_07'],[4304,'Cuir épais',1,150,6800,42,'inv_misc_leatherscrap_08'],[10940,'Poussière étrange',1,0,3900,50,'inv_enchant_duststrange'],[10938,'Essence magique inférieure',2,0,7200,18,'inv_enchant_essencemagicsmall'],[12363,'Cristal arcanique',2,0,420000,3,'inv_misc_gem_crystal_01'],[13468,'Lotus noir',2,0,950000,2,'inv_misc_herb_blacklotus'],[765,'Feuillargent',1,5,1200,25,'inv_misc_herb_10'],[2447,'Pacifique',1,5,700,20,'inv_misc_flower_02'],[9999,'Lame noire du pillard',2,6500,45000,0.6,'inv_sword_05']];
+  const houses = [[110,'Alliance · groupe 1',0.05],[111,'Horde · groupe 1',0.05],[112,'Flots-Noirs (neutre) · groupe 1',0.15]];
+  const H = {}, HI = {};
+  for (const [hid,, cut] of houses) {
+    const f = hid === 112 ? 1.12 : hid === 111 ? 0.97 : 1;
+    HI[hid] = {};
+    H[hid] = { id:hid, cut, t:now - 1500, items: base.map(([id,n,q,v,p,rate,ic]) => {
+      const days = []; let m = p*f;
+      for (let i = 13; i >= 0; i--) { m = m*(0.94 + rnd()*0.13); const s = Math.round(rate*(0.6+rnd()*0.8)*(i ? 1 : 0.5)); days.push([today-i, Math.round(m), Math.round(m*(0.72+rnd()*0.18)), Math.round(rate*8*(0.8+rnd()*0.5)), s, Math.round(s*m)]); }
+      const sales = []; for (let k = 0; k < 10; k++) sales.push([now - Math.floor(rnd()*86400*1.5), Math.round(m*(0.85+rnd()*0.25)), Math.max(1, Math.round(rnd()*rate/4))]);
+      sales.sort((a,b) => b[0]-a[0]);
+      HI[hid][id] = [days, sales];
+      const lst = []; let lp = Math.round(m*(0.62 + rnd()*0.35)); if (id === 9999) lp = 5200;
+      for (let k = 0; k < 8; k++) { lst.push([lp, id === 9999 ? 1 : Math.round(5 + rnd()*20)]); lp = Math.round(lp*(1.03 + rnd()*0.06)); }
+      const usual = days.map(d => d[1]).sort((a,b) => a-b)[7];
+      const sold24 = sales.filter(s => now - s[0] < 86400).reduce((a,s) => a + s[2], 0);
+      const avgLow = Math.round(days.slice(-7).reduce((a,d) => a + d[2], 0)/7);
+      return [id, n, q, v, lst[0][0], days[13][1], usual, Math.round(rate*9), rate, now - 1500, lst, ic, sold24, avgLow, 14, id === 9999 ? 0 : 1, days[12][1]];
+    }) };
+  }
+  return { index:{ region:'eu', t:now, houses: houses.map(([id,label,cut]) => ({id, label, cut, t:now-1500, auctions:4200, items:base.length})) }, house: id => H[id], hist: (id, k) => { const o = {}; for (const [iid, v] of Object.entries(HI[id])) if (iid % 16 === k) o[iid] = v; return o; } };
+})();
+
+loadIndex();
+}
+</script>
+</body>
+</html>
