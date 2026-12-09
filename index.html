@@ -121,6 +121,33 @@ h1.page{font-size:clamp(24px,3.4vw,32px);margin:0 0 6px;line-height:1.1}
 </style>
 
 <style>
+.filters{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px 12px;padding:14px 16px;margin:6px 0 10px;align-items:end}
+.filters label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.filters .wide{grid-column:span 2}
+.filters input,.filters select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;width:100%}
+.count{font-size:13px;color:var(--mute);margin:0 0 6px}
+.mute{color:var(--mute)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 14px;scrollbar-width:none}
+.chip{flex:none;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:600;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#2a1408}
+.tips ul,.todo ul{margin:0;padding:0 16px 14px 34px}.tips li,.todo li{margin:6px 0}
+.todo{margin-bottom:16px;border-color:var(--gold)}
+.start{padding:12px 16px;margin-bottom:14px;font-size:15px}.start a{color:var(--goldi);font-weight:600}
+.ri{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;margin:2px 0}.ri .ico{width:24px;height:24px;font-size:10px;border-width:1px}
+.arrow{color:var(--mute);margin:0 4px}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;background:var(--line);font-size:13px;font-weight:600;white-space:nowrap}.badge.ok{background:light-dark(#d9f2e3,#173826);color:var(--pos)}
+.calc{padding-bottom:16px}.calc h3{font-size:15px;margin:14px 16px 4px}
+.crow{display:flex;gap:10px;align-items:end;padding:6px 16px;flex-wrap:wrap}
+.crow label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute);width:110px}.crow .grow{flex:1;min-width:200px;width:auto}
+.crow input{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;width:100%}
+.btn.del{padding:0 14px}
+.calcres{padding:6px 16px 0}.clist{margin:6px 0;padding-left:20px;font-size:14px}
+.cres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}
+.cres div{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.cres span{display:block;font-size:12px;color:var(--mute)}.cres b{font-size:20px;white-space:nowrap}
+.verdict{font-weight:700;font-size:16px}
+@media(max-width:600px){.filters .wide{grid-column:1/-1}.cres{grid-template-columns:minmax(0,1fr)}}
+</style>
+<style>
 dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);background:var(--panel);color:var(--ink);box-shadow:0 30px 80px #0008}
 dialog::backdrop{background:#0009}
 .dlg{padding:20px}
@@ -152,6 +179,9 @@ const QC = ['#9d9d9d','#d8d8d8','#1eff00','#2b8fff','#b04cff','#ff8000','#e6cc80
 const S = { index:null, house:null, items:[], byId:new Map(), demo:false, margin:15, minProfit:0.5, sort:null, hist:new Map(), region:'eu' };
 const store = { get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e) { return d; } }, set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} } };
 S.margin = store.get('ff-margin', 15); S.minProfit = store.get('ff-minp', 0.5);
+S.f = Object.assign({ q:'', cat:'', qual:0, rate:0, budget:0 }, store.get('ff-filters', {}));
+S.calc = Object.assign({ out:'', outQ:1, rows:[{ n:'', q:1 }] }, store.get('ff-calc', {}));
+S.prof = store.get('ff-prof', 'mine');
 
 function money(c){
   if (c == null || !isFinite(c)) return '—';
@@ -178,7 +208,7 @@ document.addEventListener('error', e => { const t = e.target; if (t.tagName === 
 
 // ---- Données -----------------------------------------------------------------------
 function toItem(a){
-  const it = { id:a[0], name:a[1] || ('Objet #' + a[0]), q:a[2] ?? 1, vendor:a[3]||0, min:a[4], mkt:a[5], usual:a[6] ?? a[5], qty:a[7]||0, rate:a[8]||0, t:a[9], lst:(a[10]||[]).map(l => ({p:l[0], q:l[1]})), icon:a[11]||'', sold24:a[12]||0, avgLow:a[13], nd:a[14]||0, com:!!a[15], prev:a[16] };
+  const it = { id:a[0], name:a[1] || ('Objet #' + a[0]), q:a[2] ?? 1, vendor:a[3]||0, min:a[4], mkt:a[5], usual:a[6] ?? a[5], qty:a[7]||0, rate:a[8]||0, t:a[9], lst:(a[10]||[]).map(l => ({p:l[0], q:l[1]})), icon:a[11]||'', sold24:a[12]||0, avgLow:a[13], nd:a[14]||0, com:!!a[15], prev:a[16], cls:a[17] ?? null, sub:a[18] ?? null };
   it.chg = it.prev && it.mkt ? it.mkt/it.prev - 1 : null;
   it.vol = it.rate * (it.usual || 0);
   return it;
@@ -252,8 +282,8 @@ function vendorFlips(){
 function top(){
   const cut = S.house.cut, out = [];
   for (const it of S.items) { if (!it.usual || !(it.rate > 0)) continue;
-    const margin = it.usual*(1-cut) - (it.avgLow ?? it.usual), pot = Math.max(0, margin)*it.rate;
-    out.push({it, margin, pot, buyMax:it.usual*(1-cut)*(1-S.margin/100), score:pot + it.vol*0.02}); }
+    const low = Math.min(it.avgLow ?? it.usual, it.min ?? Infinity), margin = it.usual*(1-cut) - low, pot = Math.max(0, margin)*it.rate;
+    out.push({it, low, margin, roi: low ? margin/low : 0, pot, buyMax:it.usual*(1-cut)*(1-S.margin/100), score:pot + it.vol*0.02}); }
   return out.sort((a,b) => b.score - a.score);
 }
 function marketIndex(){
@@ -270,19 +300,21 @@ function advice(it){
 }
 
 // ---- Rendu ------------------------------------------------------------------------
-const PAGES = [['accueil','Accueil'],['bons-plans','Bons plans'],['top','Top rentables'],['marchand','Revente marchand'],['prix','Tous les prix'],['guide','Guide']];
+const PAGES = [['accueil','Accueil'],['reventes','Meilleures reventes'],['bons-plans','À acheter maintenant'],['marchand','Gain garanti'],['metiers','Métiers'],['prix','Tous les prix'],['guide','Guide']];
 const link = it => `#o-${it.id}`;
 const nameCell = (it, sub) => `<div class="it">${icon(it)}<span class="nm">${esc(it.name)}<small>${sub ?? (it.qty.toLocaleString('fr-FR') + ' en vente')}</small></span></div>`;
 
 function route(){
   if (!S.house) return;
-  const h = location.hash.slice(1) || 'accueil';
+  let h = location.hash.slice(1) || 'accueil';
+  if (h === 'top') h = 'reventes';
   const m = h.match(/^o-(\d+)$/);
   $('#nav').innerHTML = PAGES.map(([k,l]) => `<a href="#${k}" ${k === h ? 'aria-current="page"' : ''}>${l}</a>`).join('');
   const v = $('#view');
   if (m) return itemPage(+m[1]);
   if (h === 'bons-plans') v.innerHTML = table('deals');
-  else if (h === 'top') v.innerHTML = table('top');
+  else if (h === 'reventes') v.innerHTML = table('top');
+  else if (h === 'metiers') { v.innerHTML = metiers(); calcUpdate(); }
   else if (h === 'marchand') v.innerHTML = table('vendor');
   else if (h === 'prix') v.innerHTML = table('all');
   else if (h === 'guide') v.innerHTML = guide();
@@ -299,7 +331,8 @@ function home(){
   const up = withChg.slice().sort((a,b) => b.chg - a.chg).slice(0, 6), down = withChg.slice().sort((a,b) => a.chg - b.chg).slice(0, 6);
   const sold = S.items.filter(i => i.sold24 > 0).sort((a,b) => b.sold24*(b.usual||0) - a.sold24*(a.usual||0)).slice(0, 6);
   const sum = dl.reduce((a,x) => a + x.profit, 0), sold24 = S.items.reduce((a,i) => a + i.sold24*(i.usual||0), 0);
-  $('#view').innerHTML = `<div class="grid4">
+  $('#view').innerHTML = `<section class="card start"><b>Débutant ?</b> Commence par <a href="#marchand">Gain garanti</a> (achat puis revente au marchand, sans risque), puis regarde <a href="#bons-plans">À acheter maintenant</a>. Pour savoir quoi farmer, va dans <a href="#metiers">Métiers</a>.</section>
+  <div class="grid4">
     <div class="kpi"><span>Indice du marché (24 h)</span><b>${idx ? pct(idx.v) : '—'}</b><small>${idx ? idx.n + ' objets les plus échangés' : 'il faut 2 jours de relevés'}</small></div>
     <div class="kpi"><span>Bénéfice possible maintenant</span><b class="g">${money(sum)}</b><small>${dl.length} bons plans · marge ≥ ${S.margin} %</small></div>
     <div class="kpi"><span>Objet le plus rentable</span><b>${tp[0] ? money(tp[0].pot) + '/j' : '—'}</b><small>${tp[0] ? esc(tp[0].it.name) : '—'}</small></div>
@@ -313,29 +346,180 @@ function home(){
   </div>`;
 }
 
+// ---- Filtres (catégorie, qualité, ventes/jour, budget) ------------------------------------
+// groupes de matériaux connus (identifiants des objets de Classic), utilisés aussi par l'onglet Métiers
+const G = {
+  mine: [2770,2771,2775,2772,2776,3858,7911,10620,11370,2840,3576,2842,3575,3577,3860,6037,12359,11371,2841,3859,3857,2835,2836,2838,7912,12365,12363,12360],
+  herb: [2447,765,2449,785,2450,2453,2452,3820,3355,3369,3356,3357,3818,3821,3358,3819,4625,8831,8836,8838,8839,8845,8846,13464,13463,13465,13466,13467,13468],
+  cuir: [2934,2318,2319,4234,4304,8170,783,4232,4235,8169,8171],
+  tissu: [2589,2592,4306,4338,14047,14256,2996,2997,4305,4339,14048],
+  ench: [10940,11083,11137,11176,16204,10938,10939,10998,11082,11134,11135,11174,11175,16202,16203,10978,11084,11138,11139,11177,11178,14343,14344,20725],
+  inge: [4357,4364,4377,10505,15992,2835,2836,2838,7912,12365]
+};
+const GROUP_NAMES = { mine:'Minerais, barres et pierres', herb:'Herbes', cuir:'Cuirs et peaux', tissu:'Tissus et rouleaux', ench:"Matériaux d'enchantement", inge:"Poudres d'ingénieur" };
+const GSET = Object.fromEntries(Object.entries(G).map(([k, v]) => [k, new Set(v)]));
+const QUALS = [[0,'Toutes'],[1,'Commune et +'],[2,'Peu commune (verte) et +'],[3,'Rare (bleue) et +'],[4,'Épique (violette)']];
+function catOptions(){
+  let o = '<option value="">Toutes les catégories</option><optgroup label="Matériaux de métier">' +
+    Object.entries(GROUP_NAMES).map(([k, n]) => `<option value="g:${k}" ${S.f.cat === 'g:' + k ? 'selected' : ''}>${n}</option>`).join('') + '</optgroup>';
+  const cats = S.index?.cats;
+  if (cats) {
+    const used = new Set(S.items.map(i => i.cls + '.' + i.sub));
+    o += Object.entries(cats).sort((a,b) => a[1].n.localeCompare(b[1].n, 'fr')).map(([c, v]) => {
+      const subs = Object.entries(v.s).filter(([sid]) => used.has(c + '.' + sid)).sort((a,b) => a[1].localeCompare(b[1], 'fr'));
+      if (!subs.length) return '';
+      return `<optgroup label="${esc(v.n)}"><option value="c:${c}" ${S.f.cat === 'c:' + c ? 'selected' : ''}>${esc(v.n)} (tout)</option>` +
+        subs.map(([sid, n]) => `<option value="s:${c}.${sid}" ${S.f.cat === 's:' + c + '.' + sid ? 'selected' : ''}>${esc(n)}</option>`).join('') + '</optgroup>';
+    }).join('');
+  }
+  return o;
+}
+function pass(it, price){
+  const f = S.f;
+  if (f.q && !norm(it.name).includes(norm(f.q))) return false;
+  if (f.qual && (it.q ?? 1) < f.qual) return false;
+  if (f.rate && it.rate < f.rate) return false;
+  if (f.budget && price != null && price > f.budget * 10000) return false;
+  if (f.cat) {
+    const [k, v] = f.cat.split(':');
+    if (k === 'g' && !GSET[v]?.has(it.id)) return false;
+    if (k === 'c' && String(it.cls) !== v) return false;
+    if (k === 's' && `${it.cls}.${it.sub}` !== v) return false;
+  }
+  return true;
+}
+function filterBar(withMargin){
+  const on = S.f.q || S.f.cat || S.f.qual || S.f.rate || S.f.budget;
+  return `<div class="filters card">
+    <label class="wide">Chercher dans la liste<input type="search" id="fq" value="${esc(S.f.q)}" placeholder="nom d'objet"></label>
+    <label>Catégorie<select id="fcat">${catOptions()}</select></label>
+    <label>Qualité<select id="fqual">${QUALS.map(([v,n]) => `<option value="${v}" ${+S.f.qual === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label>Ventes / jour mini<input type="number" id="frate" min="0" step="1" value="${S.f.rate || ''}" placeholder="0"></label>
+    <label>Prix maxi (po)<input type="number" id="fbudget" min="0" step="1" value="${S.f.budget || ''}" placeholder="sans limite"></label>
+    ${withMargin ? `<label>Marge mini %<input type="number" id="margin" min="1" max="90" value="${S.margin}"></label>` : ''}
+    ${on ? '<button class="btn" id="freset" type="button">Effacer les filtres</button>' : ''}
+  </div>`;
+}
+
 const COLS = {
-  deals:[['Objet', r => nameCell(r.it), r => r.it.name],['Le moins cher', r => money(r.it.lst[0]?.p), r => r.it.lst[0]?.p, 1],['Acheter jusqu\'à', r => money(r.buyMax), r => r.buyMax, 1],['Quantité', r => r.q, r => r.q, 1],['Coût', r => money(r.cost), r => r.cost, 1],['Revendre à', r => `<span class="g">${money(r.it.usual)}</span>`, r => r.it.usual, 1],['Bénéfice', r => `<span class="pos">${money(r.profit)}</span><br><small style="color:var(--mute)">+${Math.round(r.roi*100)} % · ${r.it.rate.toFixed(1).replace('.', ',')} ventes/j</small>`, r => r.profit, 1]],
-  top:[['Objet', r => nameCell(r.it), r => r.it.name],['Prix habituel', r => money(r.it.usual), r => r.it.usual, 1],['Ventes/jour', r => r.it.rate.toFixed(1).replace('.', ','), r => r.it.rate, 1],['Or échangé/j', r => money(r.it.vol), r => r.it.vol, 1],['Achat max', r => money(r.buyMax), r => r.buyMax, 1],['Marge/unité', r => `<span class="${r.margin > 0 ? 'pos' : 'neg'}">${money(r.margin)}</span>`, r => r.margin, 1],['Potentiel/jour', r => `<span class="pos">${money(r.pot)}</span>`, r => r.pot, 1]],
-  vendor:[['Objet', r => nameCell(r.it), r => r.it.name],['Prix HV', r => money(r.it.min), r => r.it.min, 1],['Prix marchand', r => money(r.it.vendor), r => r.it.vendor, 1],['Quantité', r => r.q, r => r.q, 1],['Coût', r => money(r.cost), r => r.cost, 1],['Bénéfice', r => `<span class="pos">${money(r.profit)}</span>`, r => r.profit, 1]],
-  all:[['Objet', r => nameCell(r.it), r => r.it.name],['Le moins cher', r => money(r.it.min), r => r.it.min, 1],['Prix habituel', r => money(r.it.usual), r => r.it.usual, 1],['24 h', r => pct(r.it.chg), r => r.it.chg ?? -9, 1],['Vendus 24 h', r => r.it.sold24.toLocaleString('fr-FR'), r => r.it.sold24, 1],['En vente', r => r.it.qty.toLocaleString('fr-FR'), r => r.it.qty, 1]]
+  top:[['Objet', r => nameCell(r.it, r.it.qty.toLocaleString('fr-FR') + ' en vente'), r => r.it.name],
+    ['Achète vers', r => money(r.low), r => r.low, 1],
+    ['Ne paie pas plus de', r => money(r.buyMax), r => r.buyMax, 1],
+    ['Revends à', r => `<span class="g">${money(r.it.usual)}</span>`, r => r.it.usual, 1],
+    ['Gain par objet', r => `<span class="pos">${money(r.margin)}</span><br><small class="mute">+${Math.round(r.roi*100)} %</small>`, r => r.margin, 1],
+    ['Ventes / jour', r => r.it.rate.toFixed(1).replace('.', ','), r => r.it.rate, 1],
+    ['Gain possible / jour', r => `<b class="pos">${money(r.pot)}</b>`, r => r.pot, 1]],
+  deals:[['Objet', r => nameCell(r.it), r => r.it.name],
+    ['Prix actuel', r => money(r.it.lst[0]?.p), r => r.it.lst[0]?.p, 1],
+    ['Achète jusqu\'à', r => money(r.buyMax), r => r.buyMax, 1],
+    ['Combien', r => r.q, r => r.q, 1],
+    ['Tu dépenses', r => money(r.cost), r => r.cost, 1],
+    ['Revends à', r => `<span class="g">${money(r.it.usual)}</span>`, r => r.it.usual, 1],
+    ['Tu gagnes', r => `<b class="pos">${money(r.profit)}</b><br><small class="mute">+${Math.round(r.roi*100)} % · ${r.it.rate.toFixed(1).replace('.', ',')} ventes/j</small>`, r => r.profit, 1]],
+  vendor:[['Objet', r => nameCell(r.it), r => r.it.name],['Prix à l\'HV', r => money(r.it.min), r => r.it.min, 1],['Le marchand paie', r => money(r.it.vendor), r => r.it.vendor, 1],['Combien', r => r.q, r => r.q, 1],['Tu dépenses', r => money(r.cost), r => r.cost, 1],['Tu gagnes', r => `<b class="pos">${money(r.profit)}</b>`, r => r.profit, 1]],
+  all:[['Objet', r => nameCell(r.it), r => r.it.name],['Le moins cher', r => money(r.it.min), r => r.it.min, 1],['Prix habituel', r => money(r.it.usual), r => r.it.usual, 1],['24 h', r => pct(r.it.chg), r => r.it.chg ?? -9, 1],['Vendus 24 h', r => r.it.sold24.toLocaleString('fr-FR'), r => r.it.sold24, 1],['Ventes / jour', r => r.it.rate.toFixed(1).replace('.', ','), r => r.it.rate, 1],['En vente', r => r.it.qty.toLocaleString('fr-FR'), r => r.it.qty, 1]]
 };
 const TITLES = {
-  deals:['Bons plans', "Annonces sous le prix de revente, taxe et marge déduites. Quantité limitée à environ 3 jours de ventes pour ne pas garder de stock. Les prix datent du dernier relevé Blizzard : vérifiez en jeu avant d'acheter."],
-  top:['Top rentables', "Ventes par jour × écart entre le prix bas habituel (7 jours) et la revente après taxe. L'or échangé par jour aide à choisir quoi farmer ou fabriquer."],
-  vendor:['Revente marchand', 'Annonces moins chères que le prix du marchand : achetez, vendez au premier PNJ. Bénéfice garanti, sans taxe.'],
-  all:['Tous les prix', "Tous les objets de cet hôtel. Touchez une colonne pour trier, une ligne pour ouvrir la fiche."]
+  top:['Meilleures reventes', "Les objets qui rapportent le plus chaque jour. <b>Comment faire :</b> achète quand le prix descend vers « Achète vers », jamais au-dessus de « Ne paie pas plus de », puis remets en vente au prix « Revends à ». La taxe de l'hôtel est déjà retirée du gain."],
+  deals:['À acheter maintenant', "Des annonces moins chères que d'habitude en ce moment. Achète la quantité indiquée, puis remets en vente au prix « Revends à ». Les prix datent du dernier relevé : vérifie en jeu avant d'acheter."],
+  vendor:['Gain garanti', "Des objets vendus à l'hôtel moins cher que ce que le marchand (PNJ) en donne. Achète-les, puis vends-les au premier marchand : gain sûr, sans taxe. Idéal pour débuter."],
+  all:['Tous les prix', "Tous les objets de cet hôtel. Touche le titre d'une colonne pour trier, une ligne pour voir la fiche de l'objet."]
 };
 function table(kind){
-  let rows = kind === 'deals' ? deals() : kind === 'top' ? top() : kind === 'vendor' ? vendorFlips() : S.items.map(it => ({it})).sort((a,b) => b.it.vol - a.it.vol);
+  let rows = kind === 'deals' ? deals() : kind === 'top' ? top().filter(r => r.margin > 0) : kind === 'vendor' ? vendorFlips() : S.items.map(it => ({it})).sort((a,b) => b.it.vol - a.it.vol);
+  rows = rows.filter(r => pass(r.it, kind === 'top' ? r.low : kind === 'deals' ? r.it.lst[0]?.p : r.it.min ?? r.it.usual));
   const cols = COLS[kind];
+  if (kind === 'top' && !(S.sort?.kind === 'top')) rows.sort((a,b) => b.pot - a.pot);
   if (S.sort?.kind === kind) { const c = cols[S.sort.i]; rows = rows.slice().sort((a,b) => { const x = c[2](a), y = c[2](b); return (typeof x === 'string' ? x.localeCompare(y, 'fr') : (x ?? 0) - (y ?? 0)) * S.sort.dir; }); }
   const shown = rows.slice(0, 250);
-  return `<h1 class="page">${TITLES[kind][0]}</h1><p class="help">${TITLES[kind][1]}</p>` +
-    (kind === 'deals' || kind === 'top' ? `<div class="tools"><label>Marge min. % <input type="number" id="margin" min="1" max="90" value="${S.margin}"></label><label>Bénéfice min. (po) <input type="number" id="minp" min="0" step="0.1" value="${S.minProfit}"></label></div>` : '') +
+  return `<h1 class="page">${TITLES[kind][0]}</h1><p class="help">${TITLES[kind][1]}</p>` + filterBar(kind === 'deals' || kind === 'top') +
+    `<p class="count">${rows.length.toLocaleString('fr-FR')} objet${rows.length > 1 ? 's' : ''}</p>` +
     `<div class="card scroll"><table><thead><tr>${cols.map((c,i) => `<th class="${c[3] ? 'num' : ''}"><button data-sort="${kind}:${i}">${c[0]}${S.sort?.kind === kind && S.sort.i === i ? (S.sort.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}</tr></thead><tbody>` +
     shown.map(r => `<tr data-go="${r.it.id}">${cols.map(c => `<td class="${c[3] ? 'num' : ''}">${c[1](r)}</td>`).join('')}</tr>`).join('') +
-    `</tbody></table>${shown.length ? '' : '<div class="empty">Rien pour le moment. Baissez la marge ou revenez après le prochain relevé.</div>'}</div>` +
-    (rows.length > 250 ? `<p class="help" style="margin-top:10px">250 premiers sur ${rows.length.toLocaleString('fr-FR')} : utilisez la recherche en haut.</p>` : '');
+    `</tbody></table>${shown.length ? '' : '<div class="empty">Rien avec ces filtres. Élargis-les, ou reviens après le prochain relevé.</div>'}</div>` +
+    (rows.length > 250 ? `<p class="help" style="margin-top:10px">250 premiers sur ${rows.length.toLocaleString('fr-FR')} : affine avec les filtres.</p>` : '');
+}
+
+// ---- Métiers ---------------------------------------------------------------------------------
+// Recettes de WoW Classic (identifiants et quantités) : à vérifier en jeu, Forever peut les modifier.
+const NAMES = {2770:'Minerai de cuivre',2771:"Minerai d'étain",2775:"Minerai d'argent",2772:'Minerai de fer',2776:"Minerai d'or",3858:'Minerai de mithril',7911:'Minerai de vrai-argent',10620:'Minerai de thorium',11370:'Minerai de sombrefer',2840:'Barre de cuivre',3576:"Barre d'étain",2842:"Barre d'argent",3575:'Barre de fer',3577:"Barre d'or",3860:'Barre de mithril',6037:'Barre de vrai-argent',12359:'Barre de thorium',11371:'Barre de sombrefer',2841:'Barre de bronze',3859:"Barre d'acier",3857:'Charbon',12360:"Barre d'arcanite",12363:'Cristal arcanique',2835:'Pierre brute',2836:'Pierre grossière',2838:'Pierre lourde',7912:'Pierre solide',12365:'Pierre dense',4357:"Poudre d'explosion brute",4364:"Poudre d'explosion grossière",4377:"Poudre d'explosion lourde",10505:"Poudre d'explosion solide",15992:"Poudre d'explosion dense",2589:'Étoffe de lin',2592:'Étoffe de laine',4306:'Étoffe de soie',4338:'Étoffe de tisse-mage',14047:'Étoffe runique',2996:'Rouleau de lin',2997:'Rouleau de laine',4305:'Rouleau de soie',4339:'Rouleau de tisse-mage',14048:"Rouleau d'étoffe runique",2934:'Morceau de cuir abîmé',2318:'Cuir léger',2319:'Cuir moyen',4234:'Cuir lourd',4304:'Cuir épais',8170:'Cuir robuste',10938:'Essence magique inférieure',10939:'Essence magique supérieure',10998:'Essence astrale inférieure',11082:'Essence astrale supérieure',11134:'Essence mystique inférieure',11135:'Essence mystique supérieure',11174:'Essence du néant inférieure',11175:'Essence du néant supérieure',16202:'Essence éternelle inférieure',16203:'Essence éternelle supérieure'};
+const one = (a, n, b, m = 1) => ({ in:[[a, n]], out:[b, m] });
+const PROFS = {
+  mine:{ n:'Minage', tips:["Chaque minerai peut être vendu tel quel ou fondu en barre : le tableau te dit lequel rapporte le plus en ce moment.","Les pierres (brute, grossière, lourde, solide, dense) se vendent souvent bien aux ingénieurs.","Le minerai de thorium et le cristal arcanique (rare en minant du thorium) sont parmi les plus chers au niveau 60."],
+    r:[one(2770,1,2840),one(2771,1,3576),one(2775,1,2842),one(2772,1,3575),one(2776,1,3577),one(3858,1,3860),one(7911,1,6037),one(10620,1,12359),one(11370,8,11371),{in:[[2840,1],[3576,1]],out:[2841,2]},{in:[[3575,1],[3857,1]],out:[3859,1]}], g:'mine', subs:['7.7'] },
+  herb:{ n:'Herboristerie', tips:["Les herbes ne se transforment pas : vends-les en lots, au prix « Revends à ».","Regarde la colonne « Or par jour » : une herbe moins chère mais qui se vend beaucoup rapporte souvent plus qu'une herbe rare.","Herboristerie + Minage est le duo le plus simple pour gagner de l'or en récoltant."], r:[], g:'herb', subs:['7.9'] },
+  cuir:{ n:'Dépeçage et cuir', tips:["Les cuirs peuvent être combinés en cuir de qualité supérieure : le tableau compare les deux options.","Les peaux (légère, moyenne, lourde, épaisse, robuste) se vendent à part : vérifie leur prix dans la liste."],
+    r:[one(2934,3,2318),one(2318,4,2319),one(2319,5,4234),one(4304,6,8170)], g:'cuir', subs:['7.6'] },
+  tissu:{ n:'Tissu et couture', tips:["Le tissu tombe sur les humanoïdes : pas besoin de métier pour le farmer.","Un couturier peut le transformer en rouleaux : le tableau dit si ça vaut le coup.","L'étoffe runique se vend en très grandes quantités au niveau 60."],
+    r:[one(2589,2,2996),one(2592,3,2997),one(4306,4,4305),one(4338,5,4339),one(14047,5,14048)], g:'tissu', subs:['7.5'] },
+  ench:{ n:'Enchantement', tips:["3 essences inférieures = 1 essence supérieure, et inversement : le tableau montre le sens qui rapporte.","Désenchanter les objets verts achetés pas cher peut rapporter plus que leur revente : compare avec la poussière et les essences ci-dessous."],
+    r:[[10938,10939],[10998,11082],[11134,11135],[11174,11175],[16202,16203]].flatMap(([a,b]) => [one(a,3,b), one(b,1,a,3)]), g:'ench', subs:['7.12'] },
+  alch:{ n:'Alchimie', tips:["La transmutation d'arcanite (barre de thorium + cristal arcanique) est la recette la plus connue pour l'or, avec un temps de recharge.","Les potions et élixirs se vendent surtout en soirée et avant les raids : regarde les ventes par jour."],
+    r:[{in:[[12359,1],[12363,1]],out:[12360,1]}], g:'herb', subs:['0.1','0.2','0.3'] },
+  inge:{ n:'Ingénierie', tips:["Les poudres d'explosion se fabriquent avec des pierres : rentable quand la pierre est bon marché.","Pour tes propres recettes (bombes, lunettes, montures mécaniques…), utilise le calculateur : il fait le calcul avec les vrais prix."],
+    r:[one(2835,1,4357),one(2836,1,4364),one(2838,1,4377),one(7912,2,10505),one(12365,2,15992)], g:'inge', subs:['7.1','7.2','7.3'] },
+  calc:{ n:'Calculateur', tips:[], r:[], g:null, subs:[] }
+};
+function nameOf(id){ return S.byId.get(id)?.name || NAMES[id] || ('Objet #' + id); }
+function mini(id, q){ const it = S.byId.get(id) || { id, name: nameOf(id), q: 1 }; return `<span class="ri">${q > 1 ? `<b>${q} ×</b>` : ''}${icon(it)}${esc(it.name)}</span>`; }
+const sellVal = id => { const it = S.byId.get(id); return it ? (it.usual || it.min || null) : null; };
+const buyVal = id => { const it = S.byId.get(id); return it ? (it.min || it.usual || null) : null; };
+function evalRecipe(r){
+  const cut = S.house.cut;
+  let inSell = 0, inBuy = 0;
+  for (const [id, q] of r.in) { const s = sellVal(id), b = buyVal(id); if (!s || !b) return null; inSell += s*q; inBuy += b*q; }
+  const o = sellVal(r.out[0]); if (!o) return null;
+  const outVal = o * r.out[1];
+  return { have: (outVal - inSell)*(1-cut), buy: outVal*(1-cut) - inBuy };
+}
+function metiers(){
+  const P = PROFS[S.prof] || PROFS.mine;
+  let html = `<h1 class="page">Gagner de l'or avec les métiers</h1><p class="help">Choisis ton métier : on te dit quoi vendre, quoi transformer et ce qui rapporte le plus, avec les prix réels de ton hôtel.</p>
+  <div class="chips">${Object.entries(PROFS).map(([k, v]) => `<button class="chip" data-prof="${k}" aria-pressed="${k === S.prof}">${v.n}</button>`).join('')}</div>`;
+  if (S.prof === 'calc') return html + calcView();
+  html += `<section class="card tips"><h2>En bref</h2><ul>${P.tips.map(t => `<li>${t}</li>`).join('')}</ul></section>`;
+  if (P.r.length) {
+    const rows = P.r.map(r => ({ r, e: evalRecipe(r) }));
+    html += `<section class="card" style="margin-top:16px"><h2>Transformer ou vendre tel quel ?<small>par fabrication, taxe déduite</small></h2><div class="scroll"><table class="rec"><thead><tr><th>Recette</th><th>Conseil</th><th class="num">Si tu as déjà les composants</th><th class="num">Si tu achètes tout</th></tr></thead><tbody>${
+      rows.map(({r, e}) => `<tr><td>${r.in.map(([id, q]) => mini(id, q)).join(' + ')} <span class="arrow">→</span> ${mini(r.out[0], r.out[1])}</td>${
+        e ? `<td>${e.have > 0 ? '<span class="badge ok">Transforme</span>' : '<span class="badge">Vends tel quel</span>'}</td><td class="num ${e.have > 0 ? 'pos' : 'mute'}">${e.have > 0 ? '+' + money(e.have) : money(e.have)}</td><td class="num ${e.buy > 0 ? 'pos' : 'mute'}">${e.buy > 0 ? '+' + money(e.buy) : 'pas rentable'}</td>`
+          : '<td colspan="3" class="mute">Pas assez de prix dans cet hôtel pour l\'instant</td>'}</tr>`).join('')
+    }</tbody></table></div><p class="help" style="padding:8px 16px 0">« Si tu as déjà les composants » compare la vente du produit fini avec la vente des composants. « Si tu achètes tout » : achat au prix le plus bas, revente au prix habituel. Recettes de WoW Classic : vérifie-les en jeu, Forever peut en avoir changé.</p></section>`;
+  }
+  const set = P.g ? GSET[P.g] : new Set();
+  const mats = S.items.filter(i => set.has(i.id) || P.subs.includes(`${i.cls}.${i.sub}`)).sort((a,b) => b.vol - a.vol).slice(0, 25);
+  html += `<section class="card" style="margin-top:16px"><h2>Ce qui rapporte le plus à récolter ou fabriquer<small>classé par or échangé par jour</small></h2><div class="scroll"><table><thead><tr><th>Objet</th><th class="num">Revends à</th><th class="num">Ventes / jour</th><th class="num">Or par jour</th><th class="num">En vente</th></tr></thead><tbody>${
+    mats.map(i => `<tr data-go="${i.id}"><td>${nameCell(i, '')}</td><td class="num g">${money(i.usual)}</td><td class="num">${i.rate.toFixed(1).replace('.', ',')}</td><td class="num pos">${money(i.vol)}</td><td class="num">${i.qty.toLocaleString('fr-FR')}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Pas encore de données pour ce métier dans cet hôtel.</td></tr>'
+  }</tbody></table></div></section>`;
+  return html;
+}
+
+// ---- Calculateur de recette --------------------------------------------------------------------
+function findItem(name){ const n = norm(name.trim()); if (!n) return null; return S.items.find(i => norm(i.name) === n) || null; }
+function calcView(){
+  const c = S.calc;
+  return `<section class="card calc"><h2>Calculateur de recette<small>pour n'importe quel métier</small></h2>
+  <p class="help" style="padding:0 16px">Entre ce que tu fabriques et ses composants (en tapant leur nom). Le calcul utilise les prix de ton hôtel.</p>
+  <div class="crow"><label class="grow">Ce que tu fabriques<input class="cin" data-k="out" list="allItems" value="${esc(c.out)}" placeholder="ex. Fusée rouge"></label><label>Quantité obtenue<input class="cin" data-k="outQ" type="number" min="1" value="${c.outQ}"></label></div>
+  <h3>Composants</h3>
+  ${c.rows.map((r, i) => `<div class="crow"><label class="grow">Composant ${i + 1}<input class="cin" data-k="n" data-i="${i}" list="allItems" value="${esc(r.n)}" placeholder="ex. Barre de bronze"></label><label>Quantité<input class="cin" data-k="q" data-i="${i}" type="number" min="1" value="${r.q}"></label><button class="btn del" data-del="${i}" type="button" aria-label="Retirer le composant ${i + 1}">✕</button></div>`).join('')}
+  <div class="crow"><button class="btn" id="cadd" type="button">+ Ajouter un composant</button></div>
+  <div id="calcRes" class="calcres"></div>
+  <datalist id="allItems">${S.items.slice().sort((a,b) => b.vol - a.vol).slice(0, 1500).map(i => `<option value="${esc(i.name)}">`).join('')}</datalist></section>`;
+}
+function calcUpdate(){
+  const box = $('#calcRes'); if (!box) return;
+  const c = S.calc, cut = S.house.cut;
+  const out = findItem(c.out);
+  let cost = 0, missing = [];
+  const lines = c.rows.filter(r => r.n.trim()).map(r => { const it = findItem(r.n); const p = it ? (it.min || it.usual) : null; if (!p) missing.push(r.n); else cost += p * r.q; return `<li>${esc(r.n)} × ${r.q} : ${p ? money(p * r.q) : '<span class="neg">prix inconnu</span>'}</li>`; });
+  const sale = out ? (out.usual || out.min) * c.outQ : null;
+  if (!c.out.trim()) { box.innerHTML = '<p class="help">Commence par le nom de ce que tu fabriques.</p>'; return; }
+  const profit = sale != null && !missing.length ? sale*(1-cut) - cost : null;
+  box.innerHTML = `<ul class="clist">${lines.join('')}</ul>
+    <div class="cres"><div><span>Composants (au prix le plus bas)</span><b>${money(cost)}</b></div><div><span>Vente (après taxe ${Math.round(cut*100)} %)</span><b class="g">${sale != null ? money(sale*(1-cut)) : '—'}</b></div><div><span>Tu gagnes par fabrication</span><b class="${profit > 0 ? 'pos' : 'neg'}">${profit != null ? money(profit) : '—'}</b></div></div>
+    ${!out ? '<p class="neg">Objet fabriqué introuvable dans cet hôtel : vérifie le nom.</p>' : ''}${missing.length ? `<p class="neg">Pas de prix pour : ${missing.map(esc).join(', ')}.</p>` : ''}
+    ${profit != null ? `<p class="verdict ${profit > 0 ? 'pos' : 'neg'}">${profit > 0 ? 'Rentable : fabrique et revends.' : 'Pas rentable aux prix actuels : vends plutôt les composants.'}</p>` : ''}`;
 }
 
 async function itemPage(id){
@@ -346,6 +530,7 @@ async function itemPage(id){
   v.innerHTML = `<div class="ihead">${icon(it)}<div><h1>${esc(it.name)}</h1><span class="help">${it.com ? 'Marchandise (achat à la quantité)' : 'Objet vendu à l\'unité'} · ${esc(ago(it.t))}</span></div>
     <div class="price"><span>Le moins cher</span><b class="g">${money(it.min)}</b><span>${pct(it.chg)} vs hier</span></div></div>
     <div class="stats"><div><span>Prix habituel (14 j)</span><b>${money(it.usual)}</b></div><div><span>Ventes / jour</span><b>${it.rate.toFixed(1).replace('.', ',')}</b></div><div><span>Vendus 24 h</span><b>${it.sold24.toLocaleString('fr-FR')}</b></div><div><span>En vente</span><b>${it.qty.toLocaleString('fr-FR')}</b></div><div><span>Acheter jusqu'à</span><b class="pos">${money(buyMax)}</b></div><div><span>Revendre à</span><b class="g">${money(a.price)}</b></div></div>
+    ${todo(it, a, buyMax)}
     <div class="cols icols">
       <section class="card"><h2>Historique<small>14 jours</small></h2><div class="legend"><span><i style="background:var(--gold)"></i>Prix du marché</span><span><i style="background:var(--goldi);opacity:.5"></i>Plus bas du jour</span><span><i style="background:var(--teal)"></i>Quantité vendue</span></div><div class="fig"><svg id="chart" role="img" aria-label="Historique du prix et des ventes"></svg></div></section>
       <section class="card"><h2>Annonces les moins chères</h2><table><thead><tr><th>Prix unité</th><th class="num">Quantité</th></tr></thead><tbody>${it.lst.map(l => `<tr><td class="num" style="text-align:left">${money(l.p)}</td><td class="num">${l.q.toLocaleString('fr-FR')}</td></tr>`).join('') || '<tr><td colspan="2" class="empty">Aucune annonce</td></tr>'}</tbody></table>
@@ -355,8 +540,18 @@ async function itemPage(id){
   window.scrollTo({top:0});
   const h = await histFor(id);
   if (location.hash !== '#o-' + id) return;
-  $('#sales').innerHTML = h.sales.map(s => `<tr><td>${esc(ago(s.t))}</td><td class="num">${s.q.toLocaleString('fr-FR')}</td><td class="num">${money(s.p)}</td><td class="num">${money(s.p*s.q)}</td><td class="num">${it.usual ? pct(s.p/it.usual - 1) : '—'}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Aucune vente vue pour l\'instant.</td></tr>';
+  $('#sales').innerHTML = h.sales.map(s => `<tr><td style="white-space:nowrap">${esc(ago(s.t))}</td><td class="num">${s.q.toLocaleString('fr-FR')}</td><td class="num">${money(s.p)}</td><td class="num">${money(s.p*s.q)}</td><td class="num">${it.usual ? pct(s.p/it.usual - 1) : '—'}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Aucune vente vue pour l\'instant.</td></tr>';
   drawChart(h.days);
+}
+
+function todo(it, a, buyMax){
+  const lines = [];
+  const p = it.lst[0]?.p;
+  if (it.vendor && p && p < it.vendor) lines.push(`<b class="pos">Gain garanti :</b> le moins cher (${money(p)}) est sous le prix du marchand (${money(it.vendor)}). Achète et revends au PNJ.`);
+  if (buyMax && p) lines.push(p <= buyMax ? `<b class="pos">Bonne affaire :</b> le prix actuel (${money(p)}) est sous ${money(buyMax)}. Tu peux acheter pour revendre vers ${money(it.usual)}.` : `<b>Pas d'affaire pour l'instant :</b> n'achète pas au-dessus de ${money(buyMax)}.`);
+  if (a.price) lines.push(`<b>Pour vendre le tien :</b> mets-le à ${money(a.price)} (${a.note}).`);
+  lines.push(it.rate >= 5 ? `Ça se vend bien : environ ${Math.round(it.rate)} par jour.` : it.rate > 0 ? `Ça se vend lentement : environ ${it.rate.toFixed(1).replace('.', ',')} par jour. Patience pour revendre.` : `Aucune vente vue pour l'instant : prudence avant d'en acheter pour revendre.`);
+  return `<section class="card todo"><h2>Que faire ?</h2><ul>${lines.map(l => `<li>${l}</li>`).join('')}</ul></section>`;
 }
 
 let ro;
@@ -419,7 +614,26 @@ document.addEventListener('click', e => {
   if (so) { const [kind, i] = so.dataset.sort.split(':'); S.sort = S.sort?.kind === kind && S.sort.i === +i ? {...S.sort, dir:-S.sort.dir} : {kind, i:+i, dir: +i ? -1 : 1}; route(); return; }
   const go = e.target.closest('[data-go]'); if (go) location.hash = 'o-' + go.dataset.go;
 });
+let fqTimer;
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'fq') { clearTimeout(fqTimer); fqTimer = setTimeout(() => { S.f.q = t.value; store.set('ff-filters', S.f); const pos = t.selectionStart; route(); const n = $('#fq'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 250); }
+  if (t.classList.contains('cin')) {
+    const k = t.dataset.k, i = t.dataset.i;
+    if (k === 'out') S.calc.out = t.value; else if (k === 'outQ') S.calc.outQ = Math.max(1, +t.value || 1);
+    else if (k === 'n') S.calc.rows[+i].n = t.value; else if (k === 'q') S.calc.rows[+i].q = Math.max(1, +t.value || 1);
+    store.set('ff-calc', S.calc); calcUpdate();
+  }
+});
+document.addEventListener('click', e => {
+  const ch = e.target.closest('[data-prof]'); if (ch) { S.prof = ch.dataset.prof; store.set('ff-prof', S.prof); route(); return; }
+  if (e.target.id === 'freset') { S.f = { q:'', cat:'', qual:0, rate:0, budget:0 }; store.set('ff-filters', S.f); route(); return; }
+  if (e.target.id === 'cadd') { S.calc.rows.push({ n:'', q:1 }); store.set('ff-calc', S.calc); route(); return; }
+  const del = e.target.closest('[data-del]'); if (del) { S.calc.rows.splice(+del.dataset.del, 1); if (!S.calc.rows.length) S.calc.rows.push({ n:'', q:1 }); store.set('ff-calc', S.calc); route(); }
+});
 document.addEventListener('change', e => {
+  const fmap = { fcat:'cat', fqual:'qual', frate:'rate', fbudget:'budget' };
+  if (fmap[e.target.id]) { const k = fmap[e.target.id]; S.f[k] = k === 'cat' ? e.target.value : Math.max(0, +e.target.value || 0); store.set('ff-filters', S.f); route(); return; }
   if (e.target.id === 'margin') { const v = +e.target.value; if (v >= 1 && v <= 90) { S.margin = v; store.set('ff-margin', v); } route(); }
   if (e.target.id === 'minp') { const v = +e.target.value; if (v >= 0) { S.minProfit = v; store.set('ff-minp', v); } route(); }
   if (e.target.id === 'house') { store.set('ff-house', +e.target.value); loadHouse(e.target.value); }
@@ -452,7 +666,7 @@ $('#fRes').addEventListener('click', e => {
 const DEMO = (() => {
   let seed = 11; const rnd = () => (seed = (seed*16807) % 2147483647) / 2147483647;
   const now = nowS(), today = Math.floor(now/86400);
-  const base = [[2592,'Étoffe de laine',1,33,1600,60,'inv_fabric_wool_01'],[4306,'Étoffe de soie',1,150,4200,45,'inv_fabric_silk_01'],[4338,'Tisse-mage',1,250,9800,40,'inv_fabric_mageweave_01'],[14047,'Étoffe runique',1,400,16500,70,'inv_fabric_purple_01'],[2770,'Minerai de cuivre',1,5,950,55,'inv_ore_copper_01'],[2772,'Minerai de fer',1,100,5200,30,'inv_ore_iron_01'],[3858,'Minerai de mithril',1,250,9000,35,'inv_ore_mithril_02'],[4234,'Cuir lourd',1,40,2600,38,'inv_misc_leatherscrap_07'],[4304,'Cuir épais',1,150,6800,42,'inv_misc_leatherscrap_08'],[10940,'Poussière étrange',1,0,3900,50,'inv_enchant_duststrange'],[10938,'Essence magique inférieure',2,0,7200,18,'inv_enchant_essencemagicsmall'],[12363,'Cristal arcanique',2,0,420000,3,'inv_misc_gem_crystal_01'],[13468,'Lotus noir',2,0,950000,2,'inv_misc_herb_blacklotus'],[765,'Feuillargent',1,5,1200,25,'inv_misc_herb_10'],[2447,'Pacifique',1,5,700,20,'inv_misc_flower_02'],[9999,'Lame noire du pillard',2,6500,45000,0.6,'inv_sword_05']];
+  const base = [[2592,'Étoffe de laine',1,33,1600,60,'inv_fabric_wool_01'],[4306,'Étoffe de soie',1,150,4200,45,'inv_fabric_silk_01'],[4338,'Tisse-mage',1,250,9800,40,'inv_fabric_mageweave_01'],[14047,'Étoffe runique',1,400,16500,70,'inv_fabric_purple_01'],[2770,'Minerai de cuivre',1,5,950,55,'inv_ore_copper_01'],[2772,'Minerai de fer',1,100,5200,30,'inv_ore_iron_01'],[3858,'Minerai de mithril',1,250,9000,35,'inv_ore_mithril_02'],[4234,'Cuir lourd',1,40,2600,38,'inv_misc_leatherscrap_07'],[4304,'Cuir épais',1,150,6800,42,'inv_misc_leatherscrap_08'],[10940,'Poussière étrange',1,0,3900,50,'inv_enchant_duststrange'],[10938,'Essence magique inférieure',2,0,7200,18,'inv_enchant_essencemagicsmall'],[12363,'Cristal arcanique',2,0,420000,3,'inv_misc_gem_crystal_01'],[13468,'Lotus noir',2,0,950000,2,'inv_misc_herb_blacklotus'],[765,'Feuillargent',1,5,1200,25,'inv_misc_herb_10'],[2447,'Pacifique',1,5,700,20,'inv_misc_flower_02'],[9999,'Lame noire du pillard',2,6500,45000,0.6,'inv_sword_05'],[2840,'Barre de cuivre',1,10,1150,30,'inv_ingot_02'],[2771,"Minerai d'étain",1,10,1300,20,'inv_ore_tin_01'],[3576,"Barre d'étain",1,10,1200,18,'inv_ingot_05'],[2841,'Barre de bronze',1,10,1400,25,'inv_ingot_bronze'],[3575,'Barre de fer',1,100,5600,22,'inv_ingot_iron'],[10620,'Minerai de thorium',1,250,14000,40,'inv_ore_thorium_02'],[12359,'Barre de thorium',1,250,13200,35,'inv_ingot_07'],[12360,"Barre d'arcanite",2,0,520000,3,'inv_misc_stonetablet_05'],[4305,'Rouleau de soie',1,0,15500,10,'inv_fabric_silk_02'],[14048,"Rouleau d'étoffe runique",1,0,90000,12,'inv_fabric_purple_02'],[10939,'Essence magique supérieure',2,0,24000,8,'inv_enchant_essencemagiclarge'],[16202,'Essence éternelle inférieure',2,0,90000,10,'inv_enchant_essenceeternalsmall'],[16203,'Essence éternelle supérieure',2,0,250000,9,'inv_enchant_essenceeternallarge'],[2838,'Pierre lourde',1,15,1800,20,'inv_stone_09'],[4377,"Poudre d'explosion lourde",1,0,2600,15,'inv_misc_powder_black']];
   const houses = [[110,'Alliance · groupe 1',0.05],[111,'Horde · groupe 1',0.05],[112,'Flots-Noirs (neutre) · groupe 1',0.15]];
   const H = {}, HI = {};
   for (const [hid,, cut] of houses) {

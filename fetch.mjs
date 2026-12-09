@@ -28,7 +28,7 @@ const log = (...a) => console.log('[flipforever]', ...a);
 // ---- Accès à l'API -------------------------------------------------------------------
 let TOKEN = null;
 async function login() {
-  const id = env.BLIZZARD_CLIENT_ID, secret = env.BLIZZARD_CLIENT_SECRET;
+  const id = (env.BLIZZARD_CLIENT_ID || '').trim(), secret = (env.BLIZZARD_CLIENT_SECRET || '').trim();
   if (!id || !secret) throw new Error("BLIZZARD_CLIENT_ID et BLIZZARD_CLIENT_SECRET manquent : ajoutez-les dans Settings > Secrets and variables > Actions.");
   const r = await fetch('https://oauth.battle.net/token', {
     method: 'POST',
@@ -204,19 +204,23 @@ function ingest(st, auctions, commodities, t) {
 }
 
 // ---- Noms, qualité, prix marchand et icône des objets ------------------------------------------
-async function fetchMeta(id) {
+async function fetchMeta(id, known) {
   for (const ns of [`static-forever-${REGION}`, `static-classic1x-${REGION}`, `static-${REGION}`]) {
     let r = null;
     try { r = await api(`/data/wow/item/${id}`, ns, { allow404: true }); } catch { r = null; }
     if (!r?.data?.name) continue;
     const d = r.data;
-    let icon = '';
-    try {
-      const m = await api(`/data/wow/media/item/${id}`, ns, { allow404: true });
-      const a = m?.data?.assets?.find(x => x.key === 'icon');
-      if (a) { const k = a.value.match(ICON_BASE); icon = k ? k[1] : a.value; }
-    } catch { /* icône facultative */ }
-    return [d.name, QUAL[d.quality?.type] ?? 1, d.sell_price ?? 0, icon];
+    let icon = known?.[3] || '';
+    if (!icon) {
+      try {
+        const m = await api(`/data/wow/media/item/${id}`, ns, { allow404: true });
+        const a = m?.data?.assets?.find(x => x.key === 'icon');
+        if (a) { const k = a.value.match(ICON_BASE); icon = k ? k[1] : a.value; }
+      } catch { /* icône facultative */ }
+    }
+    // [nom, qualité, prix marchand, icône, id catégorie, id sous-catégorie, nom catégorie, nom sous-catégorie]
+    return [d.name, QUAL[d.quality?.type] ?? 1, d.sell_price ?? 0, icon,
+      d.item_class?.id ?? null, d.item_subclass?.id ?? null, d.item_class?.name || '', d.item_subclass?.name || ''];
   }
   return null;
 }
@@ -283,14 +287,19 @@ export async function main() {
   const want = new Map();
   for (const st of Object.values(states)) for (const [id, it] of Object.entries(st.items)) {
     const m = meta[id];
-    if (Array.isArray(m) || (m && m.miss >= 3)) continue;
-    want.set(id, (want.get(id) || 0) + (it.mkt || 0) * (it.qty || 1));
+    if ((Array.isArray(m) && m.length >= 8) || (m && m.miss >= 3)) continue;
+    // fiches inconnues d'abord, puis les anciennes fiches sans catégorie
+    const bonus = Array.isArray(m) ? 1 : 1e12;
+    want.set(id, (want.get(id) || bonus) + (it.mkt || 0) * (it.qty || 1));
   }
   const todo = [...want.entries()].sort((a, b) => b[1] - a[1]).slice(0, META_PER_RUN).map(e => e[0]);
   let found = 0;
   await pool(todo, 12, async id => {
-    const m = await fetchMeta(id).catch(() => null);
-    if (m) { meta[id] = m; found++; } else meta[id] = { miss: (meta[id]?.miss || 0) + 1 };
+    const old = meta[id];
+    const m = await fetchMeta(id, Array.isArray(old) ? old : null).catch(() => null);
+    if (m) { meta[id] = m; found++; }
+    else if (Array.isArray(old)) meta[id] = [...old.slice(0, 4), null, null, '', ''];
+    else meta[id] = { miss: (old?.miss || 0) + 1 };
   });
   if (todo.length) log(`fiches objets : ${found} trouvées sur ${todo.length} demandées`);
   writeJSON(path.join(STATE, 'meta.json'), meta);
@@ -310,7 +319,7 @@ export async function main() {
       const lst = (st.snap[id]?.l || []).slice(0, LISTINGS_OUT).map(l => [l[0], l[1]]);
       rows.push([id, m ? m[0] : null, m ? m[1] : 1, m ? m[2] : 0, it.min, it.mkt, u.v ?? it.mkt, it.qty || 0,
         saleRate(it, today), it.t, lst, m ? m[3] : '', sold24, avgLow(it, today), u.n, it.c || 0,
-        it.d[today - 1]?.[1] ? Math.round(it.d[today - 1][0]) : null]);
+        it.d[today - 1]?.[1] ? Math.round(it.d[today - 1][0]) : null, m ? m[4] ?? null : null, m ? m[5] ?? null : null]);
       const days = Object.entries(it.d).filter(([d]) => today - d < 14).sort((a, b) => a[0] - b[0])
         .map(([d, r]) => [+d, r[1] ? Math.round(r[0]) : null, r[2] || null, r[3], r[4], r[5]]);
       chunks[id % CHUNKS][id] = [days, it.s.slice(0, 20)];
@@ -318,6 +327,14 @@ export async function main() {
     writeJSON(path.join(OUT, `h${h.id}.json`), { id: h.id, label: h.label, cut: h.cut, t: st.t, items: rows });
     chunks.forEach((c, k) => writeJSON(path.join(OUT, `h${h.id}-${k}.json`), c));
   }
+  // catégories d'objets (pour les filtres du site)
+  const cats = {};
+  for (const m of Object.values(meta)) {
+    if (!Array.isArray(m) || m[4] == null) continue;
+    const c = (cats[m[4]] ||= { n: m[6], s: {} });
+    if (m[5] != null) c.s[m[5]] = m[7];
+  }
+  index.cats = cats;
   writeJSON(path.join(OUT, 'index.json'), index);
   log(`terminé en ${Math.round((Date.now() - t0) / 1000)} s`);
 }
